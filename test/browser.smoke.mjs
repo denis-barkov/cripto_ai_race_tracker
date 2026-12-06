@@ -219,7 +219,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
           for (const path of ['/.env', '/runner/cli.mjs', '/api', '/private/state.json']) {
             assert.equal((await page.request.get(base + path)).status(), 404);
           }
-          if (demo) {
+          if (manifest.release) {
             const path = '/data/releases/' + manifest.release + '.json';
             const raw = await (await page.request.get(base + path)).json();
             const live = { ...raw, mode: 'live', community: { status: 'unconfigured' }, metrics: {} };
@@ -227,10 +227,21 @@ test('the observatory works in both themes across viewport sizes', async t => {
             await page.route('**/data/manifest.json', route => route.fulfill({ json: { ...manifest, mode: 'live' } }));
             await page.route('**' + path, route => route.fulfill({ json: live }));
             await page.reload();
-            await page.getByText('Waiting for the first survey results.').waitFor();
+            await page.getByText('Latest cited evidence', { exact: false }).waitFor();
             await page.getByRole('heading', { name: 'Insufficient evidence' }).waitFor();
+            assert.equal(await page.locator('#community').isVisible(), false);
+            assert.equal(await page.locator('#community-nav').isVisible(), false);
             assert.equal(await chart.isVisible(), false);
             assert.equal(await page.getByText('Simulated data', { exact: true }).isVisible(), false);
+            await page.unroute('**' + path);
+            const formUrl = 'https://forms.gle/exampleForm';
+            const configured = { ...live, community: { status: 'suppressed', minimum: 10, formUrl } };
+            await page.route('**' + path, route => route.fulfill({ json: configured }));
+            await page.reload();
+            await page.getByRole('heading', { name: 'Community pulse' }).waitFor();
+            assert.equal(await page.locator('#community-nav').isVisible(), true);
+            assert.equal(await page.locator('#form-link').getAttribute('href'), formUrl);
+            await page.getByText('Waiting for at least 10 valid accounts.').waitFor();
             await page.unroute('**/data/manifest.json');
             await page.unroute('**' + path);
           }

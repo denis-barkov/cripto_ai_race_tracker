@@ -11,7 +11,6 @@ const mode = command === 'fixture' ? 'fixture' : 'live';
 
 async function run() {
   const env = mode === 'fixture' ? {} : await loadEnvironment(environment);
-  if (environment === 'prod' && !env.GOOGLE_FORM_ID) throw new Error('production_google_configuration_required');
   const result = await publish({ root: releaseRoot(environment, mode), mode, env, fetcher: mode === 'fixture' ? fixtureFetch : fetch });
   if (environment === 'local') {
     await mkdir('.race/local', { recursive: true });

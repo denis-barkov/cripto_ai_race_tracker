@@ -158,11 +158,17 @@ function renderCommunity() {
   const form = byId('form-link');
   const configured = typeof data?.formUrl === 'string' &&
     /^https:\/\/(?:forms\.gle\/[\w-]+|docs\.google\.com\/forms\/d\/(?:e\/)?[\w-]+\/viewform\/?)$/.test(data.formUrl);
+  const visible = configured || isDemo;
+  byId('community').hidden = byId('community-nav').hidden = !visible;
   form.hidden = !configured;
-  byId('form-unavailable').hidden = configured;
-  byId('form-unavailable').textContent = isDemo ? 'Simulated opinions' : 'Survey unavailable';
+  byId('community-demo-tag').hidden = !isDemo;
   if (configured) form.href = data.formUrl;
   else form.removeAttribute('href');
+  if (!visible) {
+    trend = [];
+    byId('community-trend').hidden = true;
+    return;
+  }
 
   const previous = communityDay.value;
   const days = data?.status === 'published'

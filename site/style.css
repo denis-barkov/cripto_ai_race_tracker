@@ -106,6 +106,7 @@ canvas { width: 100%; height: clamp(14rem, 29vw, 24rem); display: block; }
 .adoption meter { grid-column: 1 / -1; }
 #adoption-chart { height: 3.2rem; margin-top: .35rem; }
 .dashboard-row { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
+.dashboard-row:has(> #community[hidden]) { grid-template-columns: minmax(0, 1fr); }
 .section { margin-top: .85rem; }
 .panel { padding: 1rem 1.15rem; min-width: 0; }
 .section-heading { margin-bottom: .7rem; }
