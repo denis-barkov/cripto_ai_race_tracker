@@ -2,7 +2,7 @@
 
 ## Environment and credentials
 
-The only environment names are `local` and `prod`. The offline fixture is a local run mode. It has its own generated history under `.race/local/fixture` and cannot be used by the production build. Live publication history and private source state for each environment live under `.race/<environment>/live`. Keep the private runner directory on a persistent volume with access limited to the runner account.
+The only environment names are `local` and `prod`. `make demo` runs the local offline fixture and publishes simulated chart readings and poll aggregates under `.race/local/fixture`. `make cron` selects live data again. Production builds accept live releases only. Live publication history and private source state for each environment live under `.race/<environment>/live`. Keep the private runner directory on a persistent volume with access limited to the runner account.
 
 1. Run `make setup`. Leave credentials blank to exercise the live public sources or local fixtures.
 2. Create a Google Form using the exact required questions and choices in [application settings](../config/application.mjs). Use single-choice questions, verified email collection, and multiple submissions over time. Disable response editing if you want each resubmission represented individually in the API. Keep the response sheet private. Enable the [Forms API](https://developers.google.com/workspace/forms/api/guides) in the Google Cloud project.

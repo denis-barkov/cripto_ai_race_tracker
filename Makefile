@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build preview cron cron-offline cron-loop check test test-browser deploy
+.PHONY: help setup build preview demo cron cron-offline cron-loop check test test-browser deploy
 export CF_SEND_TELEMETRY := false
 export WRANGLER_SEND_METRICS := false
 PORT ?= 4173
@@ -9,6 +9,7 @@ help:
 	@echo 'make setup         Install pinned dependencies and create missing env files'
 	@echo 'make build         Build the Cloudflare static asset bundle'
 	@echo 'make preview       Serve the existing bundle with the Cloudflare runtime (PORT=4173)'
+	@echo 'make demo          Build the interactive local demo with synthetic history'
 	@echo 'make cron          Run live collection and rebuild the bundle'
 	@echo 'make cron-offline  Run credential-free fixture collection and rebuild the bundle'
 	@echo 'make cron-loop     Run at configured UTC boundaries on a private host'
@@ -33,9 +34,11 @@ cron:
 	node runner/cli.mjs live $(ENVIRONMENT)
 	$(MAKE) build
 
+demo: cron-offline
+
 cron-offline:
 	node runner/cli.mjs fixture local
-	$(MAKE) build
+	$(MAKE) build ENVIRONMENT=local
 
 cron-loop:
 	node runner/cli.mjs schedule $(ENVIRONMENT)

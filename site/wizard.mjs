@@ -1,9 +1,12 @@
 import { lenses } from '../config/application.mjs';
-import { defaults, scenarioDefaults, simulate } from '../config/scenario.mjs';
+import { defaults, simulate } from '../config/scenario.mjs';
+import { drawRace } from './chart.mjs';
+import { currentScenario } from './race-controls.mjs';
 import { byId, el } from './dom.mjs';
 
 const dialog = byId('wizard');
 const body = byId('wizard-body');
+const preview = byId('wizard-chart');
 const title = byId('wizard-title');
 const next = byId('next-wizard');
 const back = byId('back-wizard');
@@ -45,6 +48,12 @@ function choices(label, options, key, value) {
   return field(label, select);
 }
 
+function paceOptions() {
+  const options = Object.entries(defaults.presets).map(([name, value]) => [value, name[0].toUpperCase() + name.slice(1) + ' · ×' + value]);
+  if (!options.some(([value]) => value === scenario.growth)) options.push([scenario.growth, 'Custom · ×' + scenario.growth.toFixed(2)]);
+  return options;
+}
+
 function advanced(...items) {
   const details = el('details', undefined, 'disclosure');
   details.append(el('summary', 'Advanced parameters'), ...items);
@@ -56,6 +65,7 @@ function show(focusTitle = true) {
   title.textContent = titles[step];
   title.tabIndex = -1;
   body.replaceChildren();
+  preview.hidden = true;
   back.disabled = step === 0;
   next.textContent = step === titles.length - 1 ? 'Done' : 'Continue';
   if (step === 0) {
@@ -63,7 +73,7 @@ function show(focusTitle = true) {
       choices('Network and signature lens', Object.entries(lenses).map(([id, lens]) => [id, lens.mechanism]), 'network', network));
   } else if (step === 1) {
     body.append(el('p', 'An annual multiplier controls how fast the hypothetical capability grows.'),
-      choices('Quantum development pace', Object.entries(defaults.presets).map(([name, value]) => [value, name[0].toUpperCase() + name.slice(1) + ' · ×' + value + ' annually']), 'growth', scenario.growth),
+      choices('Quantum development pace', paceOptions(), 'growth', scenario.growth),
       advanced(numeric('Starting normalized capability', 'initial', .1, 10000, .1), numeric('Horizon in years', 'horizon', 1, 50, 1)));
   } else if (step === 2) {
     body.append(el('p', 'An improvement factor reduces the normalized resource required by the end of the scenario.'),
@@ -93,6 +103,10 @@ function show(focusTitle = true) {
         ? 'no modeled crossover in the horizon' : estimate.crossing.toFixed(1) + ' years')));
     }
     body.append(list);
+    if (result) {
+      preview.hidden = false;
+      drawRace(preview, { projection: result.samples });
+    }
   }
   if (focusTitle) title.focus();
 }
@@ -108,15 +122,18 @@ function save() {
   }
   for (const input of inputs) {
     const { key } = input.dataset;
-    if (key === 'network') network = input.value;
-    else scenario[key] = Number(input.value);
+    if (key === 'network' && network !== input.value) {
+      network = input.value;
+      const { initial, requirement } = currentScenario(network);
+      Object.assign(scenario, { initial, requirement });
+    } else if (key !== 'network') scenario[key] = Number(input.value);
   }
   return true;
 }
 
 function reset() {
   network = byId('network').value;
-  scenario = scenarioDefaults();
+  scenario = currentScenario(network);
   step = 0;
 }
 

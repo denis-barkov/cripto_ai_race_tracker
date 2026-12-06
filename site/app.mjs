@@ -1,19 +1,14 @@
 import { settings, lenses, questions } from '../config/application.mjs';
 import { evidence, defenses } from '../config/evidence.mjs';
 import { releasePath, manifestIsValid } from '../config/publication.mjs';
-import { drawScenario } from './chart.mjs';
+import { repaintRace, updateRace } from './race-controls.mjs';
 import { byId, el, formatDate, fmt, link } from './dom.mjs';
 import './wizard.mjs';
 
-const observed = byId('observed');
-const future = byId('future');
-const network = byId('network');
-const canvas = byId('race-canvas');
 const theme = byId('theme');
 const themePreference = matchMedia('(prefers-color-scheme: dark)');
 let manifest;
 let current;
-let mode = 'observed';
 let polling = false;
 let archiveRequest = 0;
 
@@ -24,7 +19,7 @@ try {
 const isDark = () => (document.documentElement.dataset.theme ?? (themePreference.matches ? 'dark' : 'light')) === 'dark';
 function refreshTheme() {
   theme.setAttribute('aria-label', isDark() ? 'Switch to light theme' : 'Switch to dark theme');
-  drawScenario(canvas);
+  repaintRace();
 }
 theme.addEventListener('click', () => {
   const next = isDark() ? 'light' : 'dark';
@@ -35,32 +30,6 @@ theme.addEventListener('click', () => {
 themePreference.addEventListener('change', refreshTheme);
 refreshTheme();
 
-function renderView() {
-  const selected = network.value;
-  const lens = lenses[selected];
-  if (!lens) return;
-  const historical = mode === 'observed';
-  observed.setAttribute('aria-pressed', String(historical));
-  future.setAttribute('aria-pressed', String(!historical));
-  canvas.hidden = historical;
-  byId('empty-chart').hidden = !historical;
-  byId('chart-text').textContent = historical
-    ? 'Observed axis · compatible logical qubits over time. A matched workload, reliability and runtime are required before plotting two lines.'
-    : 'Hypothetical normalized resources (log scale) · orange dashed capability, teal dotted requirement. Shading spans gradual to rapid assumptions. Calibrated forecast: not estimable.';
-  byId('mechanism').textContent = lens.mechanism;
-  byId('explanation').textContent = lens.explanation;
-  byId('verdict-title').textContent = current?.comparison[selected]?.status ?? 'Insufficient evidence';
-  const milestones = (current?.evidence ?? evidence).filter(item => item.networks.includes(selected));
-  const date = milestones.map(item => item.date).filter(Boolean).sort().at(-1);
-  byId('evidence-date').textContent = date ? 'Latest dated evidence · ' + date : 'Evidence date unavailable';
-  byId('milestones').replaceChildren(...milestones.map(item => link('#' + item.id, item.title + ' ↗')));
-  drawScenario(canvas);
-}
-observed.addEventListener('click', () => { mode = 'observed'; renderView(); });
-future.addEventListener('click', () => { mode = 'future'; renderView(); });
-network.addEventListener('change', renderView);
-new ResizeObserver(() => drawScenario(canvas)).observe(canvas);
-
 function card(kicker, title, detail, source) {
   const article = el('article', undefined, 'card');
   article.append(el('p', kicker, 'eyebrow'), el('h3', title), el('p', detail));
@@ -70,17 +39,32 @@ function card(kicker, title, detail, source) {
 
 function renderEvidence() {
   const items = current?.evidence ?? evidence;
-  const cards = items.map(item => {
-    const article = card(item.class, item.title,
-      [item.organization, item.date, item.summary].filter(Boolean).join(' · '), item);
-    article.id = item.id;
-    return article;
-  });
-  byId('evidence-cards').replaceChildren(...cards);
-  byId('defense-cards').replaceChildren(...(current?.defenses ?? defenses).map(item => {
-    const source = items.find(source => source.id === item.evidenceId);
-    return card(lenses[item.network].name + ' · ' + item.stage, item.title, source?.summary, source);
+  byId('evidence-cards').replaceChildren(...items.map(item => {
+    const row = el('details', undefined, 'research-row');
+    row.append(el('summary', item.title), el('p', [item.class, item.organization, item.date].filter(Boolean).join(' · ')),
+      el('p', item.summary), link(item.url, 'Open primary source ↗'));
+    return row;
   }));
+  const defenseRows = (current?.defenses ?? defenses).map(item => {
+    const source = items.find(source => source.id === item.evidenceId);
+    const row = el('details', undefined, 'defense-row');
+    const heading = el('summary');
+    const title = el('span', item.title);
+    const stages = el('span', undefined, 'defense-rail');
+    for (const label of ['Research', 'Proposal', 'Implementation', 'Testing', 'Activation', 'Adoption']) {
+      const mark = el('i');
+      mark.title = label;
+      mark.setAttribute('aria-hidden', 'true');
+      mark.classList.toggle('reached', label === 'Research' || label === 'Proposal' && item.stage === 'Proposal');
+      stages.append(mark);
+    }
+    stages.setAttribute('aria-hidden', 'true');
+    heading.append(el('small', lenses[item.network].symbol), title, el('small', item.stage, 'stage'), stages);
+    row.append(heading, el('p', source?.summary));
+    if (source) row.append(link(source.url, 'View milestone ↗'));
+    return row;
+  });
+  byId('defense-cards').replaceChildren(...defenseRows);
   const list = byId('sources');
   const sources = current?.sources ?? [];
   list.replaceChildren(...sources.map(source => {
@@ -92,7 +76,7 @@ function renderEvidence() {
   }));
   const counts = current?.counts;
   byId('source-counts').textContent = counts
-    ? counts.succeeded + ' of ' + counts.monitored + ' successful checks · ' + counts.newFindings + ' newly matched headlines'
+    ? (current.mode === 'fixture' ? 'Demo checks · ' : '') + counts.succeeded + ' of ' + counts.monitored + ' successful checks · ' + counts.newFindings + ' newly matched headlines'
     : 'Awaiting the first scheduled collection.';
   const findings = current?.findings ?? [];
   byId('findings').replaceChildren(...(findings.length ? findings.map(item => {
@@ -116,48 +100,85 @@ function renderEvidence() {
     ? corrections.map(item => item.date + ' · ' + item.reason + ' · previous entry: ' + item.previous).join(' | ') : 'No published corrections.';
 }
 
+const communityDay = byId('community-day');
 function renderCommunity() {
   const data = current?.community;
+  const isDemo = current?.mode === 'fixture' && Boolean(current.demo);
   const form = byId('form-link');
   const configured = typeof data?.formUrl === 'string' &&
     /^https:\/\/(?:forms\.gle\/[\w-]+|docs\.google\.com\/forms\/d\/(?:e\/)?[\w-]+\/viewform\/?)$/.test(data.formUrl);
   form.hidden = !configured;
   byId('form-unavailable').hidden = configured;
+  byId('form-unavailable').textContent = isDemo ? 'Simulated opinions' : 'Survey unavailable';
   if (configured) form.href = data.formUrl;
   else form.removeAttribute('href');
+
+  const previous = communityDay.value;
+  const days = data?.status === 'published'
+    ? [{ day: data.day, accounts: data.accounts, outlook: data.distributions[0] }, ...data.history] : [];
+  communityDay.hidden = days.length < 2;
+  communityDay.replaceChildren(...days.map(entry => {
+    const option = el('option', entry.day.slice(5));
+    option.value = entry.day;
+    return option;
+  }));
+  if (days.some(entry => entry.day === previous)) communityDay.value = previous;
+  renderCommunityBars(days);
+}
+function renderCommunityBars(days) {
+  const data = current?.community;
   const results = byId('community-results');
   results.replaceChildren();
-  if (data?.status !== 'published') {
-    const message = data?.status === 'suppressed' ? 'Waiting for at least ' + data.minimum + ' valid accounts on ' + data.day + ' UTC.'
-      : data?.status === 'unavailable' ? 'Participation data is temporarily unavailable.' : 'Participation totals will appear after the survey opens.';
-    results.append(el('h3', 'Daily opinions'), el('p', message));
+  const entry = days.find(day => day.day === communityDay.value);
+  if (!entry) {
+    const message = data?.status === 'suppressed' ? 'Waiting for at least ' + data.minimum + ' valid accounts.'
+      : data?.status === 'unavailable' ? 'Participation data is temporarily unavailable.' : 'Waiting for the first survey results.';
+    results.append(el('p', message, 'muted'));
     return;
   }
-  results.append(el('h3', fmt.format(data.accounts) + ' valid accounts'), el('p', data.day + ' UTC'));
-  if (data.submissions !== null) results.append(el('p', fmt.format(data.submissions) + ' raw submissions · ' +
-    (data.submissions / data.accounts).toFixed(1) + ' per valid account'));
-  const detail = el('details', undefined, 'disclosure');
-  detail.append(el('summary', 'Participation and trends'));
-  if (data.participation) detail.append(el('p', data.participation.newAccounts + ' new · ' + data.participation.returning + ' returning accounts'));
-  if (data.changes) detail.append(el('p', data.changes.changed + ' of ' + data.changes.matched + ' matched accounts changed their outlook'));
-  if (data.moderation) detail.append(el('p', data.moderation.excluded + ' excluded submissions · ' + data.moderation.restrictions + ' active restrictions'));
-  for (const [index, question] of questions.entries()) {
-    const counts = data.distributions[index];
-    detail.append(el('p', question.title));
-    if (counts) {
-      const list = el('ul');
-      question.options.forEach((option, i) => list.append(el('li', option + ' · ' + counts[i])));
-      detail.append(list);
-    } else detail.append(el('p', 'Distribution withheld for small groups.'));
+  results.append(el('p', fmt.format(entry.accounts) + ' accounts · ' + entry.day + ' UTC', 'community-total'));
+  if (!entry.outlook) {
+    results.append(el('p', 'Distribution withheld for small groups.', 'muted'));
+    return;
   }
-  if (data.history.length) {
+  const list = el('div', undefined, 'poll');
+  entry.outlook.forEach((count, index) => {
+    const label = questions[0].options[index];
+    const percent = Math.round(100 * count / entry.accounts);
+    const row = el('div', undefined, 'poll-row');
+    const heading = el('div');
+    heading.append(el('span', label), el('strong', percent + '%'));
+    const meter = el('meter');
+    meter.max = entry.accounts;
+    meter.value = count;
+    meter.setAttribute('aria-label', label);
+    meter.setAttribute('aria-valuetext', count + ' accounts');
+    row.append(heading, meter);
+    list.append(row);
+  });
+  results.append(list);
+  if (entry.day !== data.day) return;
+  const additional = questions.slice(1).flatMap((question, index) => {
+    const counts = data.distributions[index + 1];
+    if (!counts) return [];
     const list = el('ul');
-    data.history.forEach(item => list.append(el('li', item.day + ' UTC · ' + item.accounts + ' accounts' +
-      (item.outlook ? ' · ' + questions[0].options.map((option, index) => option + ' ' + item.outlook[index]).join(' · ') : ' · outlook withheld'))));
-    detail.append(el('p', 'Recent published days'), list);
+    question.options.forEach((option, choice) => list.append(el('li', option + ' · ' + counts[choice])));
+    return [el('p', question.title), list];
+  });
+  if (additional.length || data.participation || data.changes || data.moderation || data.submissions !== null) {
+    const detail = el('details', undefined, 'disclosure participation');
+    detail.append(el('summary', 'Participation details'));
+    if (data.submissions !== null) detail.append(el('p', fmt.format(data.submissions) + ' submissions'));
+    if (data.participation) detail.append(el('p', data.participation.newAccounts + ' new · ' + data.participation.returning + ' returning accounts'));
+    if (data.changes) detail.append(el('p', data.changes.changed + ' of ' + data.changes.matched + ' matched accounts changed their outlook'));
+    if (data.moderation) detail.append(el('p', data.moderation.excluded + ' excluded submissions · ' + data.moderation.restrictions + ' active restrictions'));
+    detail.append(...additional);
+    results.append(detail);
   }
-  results.append(detail);
 }
+communityDay.addEventListener('change', renderCommunity);
+
+document.querySelector('a[href="#methodology"]').addEventListener('click', () => { byId('methodology').open = true; });
 
 async function dataFrom(path) {
   const response = await fetch(path, { signal: AbortSignal.timeout(settings.requestTimeoutMs) });
@@ -177,8 +198,8 @@ async function showArchive() {
   try {
     const release = entry.id === manifest.release ? current : await dataFrom(path);
     if (version !== archiveRequest) return;
-    summary.textContent = formatDate(release.publishedAt) + ' · ' + release.comparison.bitcoin.status +
-      ' · original forecast: ' + release.comparison.bitcoin.forecast;
+    summary.textContent = formatDate(release.publishedAt) + (release.mode === 'fixture' ? ' · Simulated snapshot' :
+      ' · ' + release.comparison.bitcoin.status + ' · original forecast: ' + release.comparison.bitcoin.forecast);
   } catch { if (version === archiveRequest) summary.textContent = 'This snapshot could not be loaded.'; }
 }
 archive.addEventListener('change', showArchive);
@@ -213,7 +234,8 @@ async function refresh() {
   try {
     const result = await dataFrom('/data/manifest.json');
     if (!manifestIsValid(result)) throw new Error('Invalid manifest');
-    if (result.release !== manifest?.release) {
+    const updated = !manifest || result.release !== manifest.release;
+    if (updated) {
       const release = result.release ? await dataFrom(releasePath(result.release)) : undefined;
       if (release && (release.schema !== 1 || release.mode !== result.mode || !release.comparison?.bitcoin)) {
         throw new Error('Invalid release');
@@ -222,14 +244,17 @@ async function refresh() {
     }
     manifest = result;
     notice.hidden = result.mode === 'live';
-    notice.textContent = result.mode === 'fixture' ? 'Local fixture mode · network readings are sample values.' :
+    byId('demo-tag').hidden = result.mode !== 'fixture';
+    notice.textContent = result.mode === 'fixture' ? 'Simulated history, network readings and community votes.' :
       'The first scheduled collection is pending. Curated evidence remains available below.';
     byId('last-update').textContent = result.lastPublished ? 'Published ' + formatDate(result.lastPublished) : 'Awaiting first publication';
     byId('next-update').textContent = 'Scheduled ' + formatDate(result.nextScheduled);
-    renderView();
-    renderEvidence();
-    renderArchive();
-    renderCommunity();
+    if (updated) {
+      updateRace(current);
+      renderEvidence();
+      renderArchive();
+      renderCommunity();
+    }
     tick();
   } catch {
     notice.hidden = false;
@@ -238,7 +263,7 @@ async function refresh() {
   } finally { polling = false; }
 }
 
-renderView();
+updateRace();
 renderEvidence();
 renderCommunity();
 void refresh();

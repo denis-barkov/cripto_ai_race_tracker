@@ -9,6 +9,7 @@ import { collectSources, publicSources } from './sources.mjs';
 import { collectCommunity } from './community.mjs';
 import { reviewEvidence } from './review.mjs';
 import { safeFailure } from './http.mjs';
+import { demoSnapshot } from './demo.mjs';
 
 export const releaseRoot = (environment, mode) => join('.race', environment, mode);
 export const initialManifest = now => ({ schema: 1, mode: 'unpublished', release: null, history: [],
@@ -113,6 +114,11 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
       counts: { monitored: health.filter(source => source.enabled).length, succeeded,
         newFindings: findings.filter(finding => !previousRelease?.findings.some(prior => prior.url === finding.url)).length },
     };
+    if (mode === 'fixture') {
+      const { community: sampleCommunity, ...demo } = demoSnapshot(schedule.slot);
+      current.demo = demo;
+      current.community = sampleCommunity;
+    }
     // Same slot and same readings preserve the existing release. Request timestamps are health metadata.
     const semantic = ({ publishedAt, ...value }) => JSON.stringify({ ...value, counts: { ...value.counts, newFindings: 0 },
       sources: value.sources.map(({ checkedAt, lastSuccess, status, lastPublication, ...source }) => ({ ...source,

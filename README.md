@@ -6,7 +6,7 @@ The Crypto Race tracks how advances in AI and quantum computing are changing the
 
 Follow verified findings and historical trends, explore future projections, test your assumptions in an interactive simulator, and see what the community expects. Each view shows the evidence behind it and where the data is still missing.
 
-## Local beta · 0.0.1v
+## Local beta · 0.0.2v
 
 The browser UI uses standard HTML, CSS, JavaScript and Canvas. Vite builds the static files, and Cloudflare Workers Static Assets serves them without a request handler. A separate private Node.js runner handles collection and publication.
 
@@ -14,11 +14,11 @@ Use Node.js 24.22 or another release supported by the pinned Cloudflare CLI (`^2
 
 ```sh
 make setup
-make cron
+make demo
 make preview
 ```
 
-Open `http://127.0.0.1:4173`. `make cron` fetches public sources, publishes a local release and builds the assets. `make cron-offline` exercises the same publication path with labeled sample readings and separate local history. `make build` alone can preview the site with pending collection. Restart `make preview` after rebuilding to load new Cloudflare asset paths. Use `make check`, `make test` and `make test-browser` for verification. The browser checks use installed Chrome by default.
+Open `http://127.0.0.1:4173`. `make demo` builds a local release with a year of simulated Bitcoin and Ethereum resource readings, chart milestones, and a week of sample community votes. Change the network, scrub the chart, compare scenario paces, or use the sliders and guided simulator. `make cron` fetches public sources and switches the local bundle back to live data. Demo releases stay in a separate local directory and are excluded from production builds. Restart `make preview` after rebuilding to load new assets. Use `make check`, `make test` and `make test-browser` for verification. The browser checks use installed Chrome by default.
 
 Only `local` and `prod` environments exist. Setup copies missing `.env`, `.env.local`, and `.env.prod` files without overwriting them. The runner reads `.env` first and then the selected layer. Ambient variables do not override project settings. Add shared Google credentials and optional OpenAI credentials to the ignored root `.env`. Put the Cloudflare account and deployment token in the production-only layer. See the [operations guide](doc/operations.md) for exact credential setup and the Cloudflare publishing workflow.
 

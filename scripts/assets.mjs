@@ -25,7 +25,7 @@ for (const id of ids) {
   const name = id + '.json';
   const source = join(input, 'releases', name);
   const current = await readJson(source, null);
-  if (current?.mode !== selected || current.schema !== 1) throw new Error('invalid_release');
+  if (current?.mode !== selected || current.schema !== 1 || selected === 'live' && 'demo' in current) throw new Error('invalid_release');
   await cp(source, join(data, 'releases', name));
 }
 await writeFile(join(data, 'manifest.json'), JSON.stringify(manifest));

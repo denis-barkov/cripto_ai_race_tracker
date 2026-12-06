@@ -20,23 +20,54 @@ test('desktop and mobile work on the assets-only Cloudflare preview', async t =>
       try {
         const response = await page.goto(base);
         assert.match(response.headers()['content-security-policy'] ?? '', /connect-src 'self'/);
-        await page.getByRole('heading', { name: 'Insufficient evidence' }).waitFor();
-        await page.getByText('Latest dated evidence', { exact: false }).waitFor();
+        const manifest = await (await page.request.get(base + '/data/manifest.json')).json();
+        if (process.env.RACE_EXPECT_MODE) assert.equal(manifest.mode, process.env.RACE_EXPECT_MODE);
+        const demo = manifest.mode === 'fixture';
+        if (demo) {
+          await page.getByText('LOCAL DEMO').waitFor();
+          await page.getByRole('heading', { name: 'Defenses ahead' }).waitFor();
+          const chart = page.getByRole('img', { name: 'Resource comparison chart' });
+          await chart.waitFor();
+          assert.equal(await page.locator('#readout-capability').textContent(), '402');
+          await page.getByRole('button', { name: '6M' }).click();
+          const scrubber = page.getByRole('slider', { name: 'Inspect date' });
+          assert.equal(await scrubber.getAttribute('max'), '5');
+          await scrubber.press('Home');
+          assert.equal(await page.locator('#readout-capability').textContent(), '265');
+          await page.getByRole('button', { name: 'Reliability checkpoint' }).click();
+          assert.equal(await page.locator('#readout-capability').textContent(), '344');
+          assert.equal(await page.getByRole('meter').count(), 3);
+          const latestTotal = await page.locator('.community-total').textContent();
+          await page.getByLabel('Community day').selectOption({ index: 1 });
+          assert.notEqual(await page.locator('.community-total').textContent(), latestTotal);
+        } else {
+          await page.getByRole('heading', { name: 'Insufficient evidence' }).waitFor();
+        }
         await page.getByLabel('Network', { exact: true }).selectOption('ethereum');
         await page.getByText('Ethereum account signatures', { exact: true }).waitFor();
+        if (demo) assert.equal(await page.locator('#readout-capability').textContent(), '317');
         await page.getByRole('button', { name: 'Future scenarios' }).click();
         await page.getByRole('img', { description: /normalized resources/ }).waitFor();
+        const result = await page.locator('#quick-result').textContent();
+        await page.getByRole('button', { name: 'Rapid' }).click();
+        assert.notEqual(await page.locator('#quick-result').textContent(), result);
+        await page.locator('#quick-growth').press('ArrowRight');
+        assert.equal(await page.locator('#growth-output').textContent(), '51%');
         await page.getByRole('button', { name: 'Observed history' }).click();
-        await page.getByText('Comparable measurements unavailable').waitFor();
+        if (!demo) await page.getByText('Comparable measurements unavailable').waitFor();
+        await page.getByText('Research milestones and primary sources').click();
+        await page.getByText('Quantum error correction below threshold').click();
+        await page.getByRole('link', { name: 'Open primary source' }).waitFor();
         await page.getByRole('button', { name: 'Switch to dark theme' }).click();
         await page.reload();
         assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
         await page.getByRole('button', { name: 'Switch to light theme' }).click();
-        await page.getByRole('button', { name: 'Launch simulator' }).focus();
+        await page.getByRole('button', { name: 'Guided simulator' }).focus();
         await page.keyboard.press('Enter');
         await page.getByRole('dialog').getByRole('heading', { name: 'Choose a network' }).waitFor();
         for (let step = 0; step < 4; step++) await page.getByRole('button', { name: 'Continue' }).click();
         await page.getByRole('heading', { name: /Modeled resource crossover/ }).waitFor();
+        await page.getByRole('img', { name: /Your hypothetical capability/ }).waitFor();
         await page.getByRole('button', { name: 'Reset' }).click();
         await page.getByRole('heading', { name: 'Choose a network' }).waitFor();
         await page.keyboard.press('Escape');
@@ -44,7 +75,6 @@ test('desktop and mobile work on the assets-only Cloudflare preview', async t =>
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
         assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
 
-        const manifest = await (await page.request.get(base + '/data/manifest.json')).json();
         if (manifest.release) {
           await page.locator('#archive summary').click();
           await page.getByRole('link', { name: 'Download snapshot JSON' }).waitFor();
@@ -62,6 +92,22 @@ test('desktop and mobile work on the assets-only Cloudflare preview', async t =>
           await mkdir('.race/qa', { recursive: true });
           await page.evaluate(() => window.scrollTo(0, 0));
           await page.screenshot({ path: '.race/qa/' + viewport.width + '.png' });
+        }
+        if (demo) {
+          const releaseRoute = '**/data/releases/' + manifest.release + '.json';
+          const release = await (await page.request.get(base + '/data/releases/' + manifest.release + '.json')).json();
+          const liveManifest = { ...manifest, mode: 'live' };
+          const liveRelease = { ...release, mode: 'live', community: { status: 'unconfigured' }, metrics: {} };
+          delete liveRelease.demo;
+          await page.route('**/data/manifest.json', route => route.fulfill({ json: liveManifest }));
+          await page.route(releaseRoute, route => route.fulfill({ json: liveRelease }));
+          await page.reload();
+          await page.getByText('Latest dated evidence', { exact: false }).waitFor();
+          await page.getByRole('heading', { name: 'Insufficient evidence' }).waitFor();
+          assert.equal(await page.getByText('LOCAL DEMO').isVisible(), false);
+          assert.equal(await page.getByRole('img', { name: 'Resource comparison chart' }).isVisible(), false);
+          await page.unroute('**/data/manifest.json');
+          await page.unroute(releaseRoute);
         }
         await page.route('**/data/manifest.json', route => route.abort());
         await page.reload();
