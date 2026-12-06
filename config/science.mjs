@@ -54,9 +54,10 @@ export function roadmapGrowth({ start, end }) {
   return (end.qubits / start.qubits) ** (1 / (end.year - start.year)) - 1;
 }
 
-export const editorialDevelopments = ['ncsc-ai-pq', 'eth-pq-update', 'secp256k1-estimate'].map(id => {
+export const editorialDevelopments = ['ai-labs-disclosure', 'ncsc-ai-pq', 'eth-pq-update', 'secp256k1-estimate'].map(id => {
   const item = ref(id);
   return { url: item.url, date: item.date, title: ({
+    'ai-labs-disclosure': 'OpenAI and Anthropic report weaknesses in internet cryptography',
     'ncsc-ai-pq': 'UK security agency reviews early AI research on encryption',
     'eth-pq-update': 'Ethereum Foundation outlines a plan for quantum-safe accounts',
     'secp256k1-estimate': 'Google estimates what a quantum attack on Bitcoin signatures would take',

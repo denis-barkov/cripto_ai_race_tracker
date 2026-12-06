@@ -22,10 +22,12 @@ const developmentDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'nu
 
 function renderPublicFeatures() {
   const knownHeadlines = new Map(editorialDevelopments.map(item => [item.url, item.title]));
-  const items = (current?.developments ?? editorialDevelopments)
-    .map(item => ({ ...item, title: knownHeadlines.get(item.url) ?? item.title })).filter(item => item.date).slice(0, 3);
+  const available = current?.developments;
+  const editorial = available?.length ? [editorialDevelopments[0], ...available] : available ?? editorialDevelopments;
+  const items = [...new Map(editorial.map(item => [item.url, { ...item, title: knownHeadlines.get(item.url) ?? item.title }])).values()]
+    .filter(item => item.date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   const today = new Date().toISOString().slice(0, 10);
-  byId('latest-content').hidden = !items.length;
+  byId('latest-content').hidden = byId('latest-panel').hidden = !items.length;
   byId('latest-title').textContent = items.some(item => item.date.slice(0, 10) === today) ? 'Today’s Latest' : 'Latest Developments';
   byId('latest-stories').replaceChildren(...items.map(item => {
     const row = el('li');

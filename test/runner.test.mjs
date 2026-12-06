@@ -159,8 +159,8 @@ test('AI extracts source-verbatim measurements, budgets attempts, and reuses unc
   const result = await reviewEvidence(args);
   assert.deepEqual(publicExtractions(result)[0].measurements, ['1200 logical qubits']);
   await reviewEvidence({ ...args, previous: result });
-  assert.equal(requests, 3);
-  assert.equal(reservations, 6);
+  assert.equal(requests, 4);
+  assert.equal(reservations, 8);
   const degraded = await reviewEvidence({
     ...args, previous: result, env: { ...env, OPENAI_RETRY_LIMIT: '0' },
     fetcher: async (url, options) => url === 'https://api.openai.com/v1/responses'

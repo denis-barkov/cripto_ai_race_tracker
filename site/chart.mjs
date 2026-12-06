@@ -1,6 +1,6 @@
 import { calendarTicks, calendarYear } from '../config/scenario.mjs';
 
-export function drawRace(canvas, { origin, past = [], projection = [], envelope = [], milestones = [], events = [], selected = null, crossing = null, tooltip = false, compact = false }, frame) {
+export function drawRace(canvas, { origin, past = [], projection = [], envelope = [], milestones = [], events = [], selected = null, crossing = null, tooltip = false }, frame) {
   const width = frame?.width ?? canvas.clientWidth;
   const height = frame?.height ?? canvas.clientHeight;
   if (canvas.hidden || !width || !height) return null;
@@ -13,10 +13,10 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   ctx.scale(dpr, dpr);
   const css = frame?.palette ?? getComputedStyle(canvas);
   const color = name => css.getPropertyValue(name).trim();
-  const left = frame ? 88 : compact ? 3 : width < 420 ? 44 : 55;
-  const right = width - (frame ? 38 : compact ? 3 : 20);
-  const top = frame ? 24 : compact ? 2 : 22;
-  const bottom = height - (frame ? 42 : compact ? 2 : 36);
+  const left = frame ? 88 : width < 420 ? 44 : 55;
+  const right = width - (frame ? 38 : 20);
+  const top = frame ? 24 : 22;
+  const bottom = height - (frame ? 42 : 36);
   const start = points[0].year;
   const end = points.at(-1).year;
   const projected = projection.length > 0;
@@ -39,7 +39,7 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   ctx.strokeStyle = color('--line');
   ctx.lineWidth = frame ? 1.5 : 1;
   const number = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-  for (const value of compact ? [] : ticks) {
+  for (const value of ticks) {
     const row = y(value);
     ctx.beginPath();
     ctx.moveTo(left, row);
@@ -49,10 +49,10 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   }
   ctx.textAlign = 'center';
   const labelCount = frame ? 6 : width >= 620 ? 8 : width >= 380 ? 5 : 4;
-  const tickLabels = projection.length ? compact ? [] : calendarTicks(origin, end, labelCount)
+  const tickLabels = projection.length ? calendarTicks(origin, end, labelCount)
     : [...new Set(Array.from({ length: labelCount }, (_, index) => Math.round(index * (past.length - 1) / (labelCount - 1))))]
       .map(index => ({ year: past[index].year, label: past[index].label }));
-  if (!compact) for (const mark of tickLabels) ctx.fillText(mark.label, Math.min(right - 12, Math.max(left + 4, x(mark.year))), bottom + (frame ? 33 : 23));
+  for (const mark of tickLabels) ctx.fillText(mark.label, Math.min(right - 12, Math.max(left + 4, x(mark.year))), bottom + (frame ? 33 : 23));
 
   function line(data, field, paint, dash = [], opacity = 1) {
     if (!data.length) return;
@@ -62,7 +62,7 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
       else ctx.moveTo(x(point.year), y(point[field]));
     });
     ctx.strokeStyle = color(paint);
-    ctx.lineWidth = frame ? 5 : compact ? 1.3 : 2.5;
+    ctx.lineWidth = frame ? 5 : 2.5;
     ctx.lineCap = frame ? 'round' : 'butt';
     ctx.setLineDash(dash);
     ctx.globalAlpha = opacity;
@@ -94,7 +94,7 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   const isFuture = projection.length > 0;
   if (isFuture) {
     region(envelope[1] ?? [], envelope[0] ?? [], frame ? .24 : .13);
-    if (!compact && !frame) {
+    if (!frame) {
       ctx.strokeStyle = color('--muted');
       ctx.setLineDash([3, 4]);
       ctx.beginPath();
@@ -247,4 +247,51 @@ export function drawAdoption(canvas, { scenario, origin, selected, adoption, fin
   ctx.fillText(String(calendarYear(origin, 0)), x(0), height - 2);
   ctx.textAlign = 'right';
   ctx.fillText(String(calendarYear(origin, scenario.horizon)), x(scenario.horizon), height - 2);
+}
+
+export function drawClassical(canvas, model, frame) {
+  const width = frame?.width ?? canvas.clientWidth;
+  const height = frame?.height ?? canvas.clientHeight;
+  if (canvas.hidden || !width || !height || !model) return;
+  const scale = frame ? 1 : window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  const palette = frame?.palette ?? getComputedStyle(canvas);
+  const color = token => palette.getPropertyValue(token).trim();
+  const left = frame ? 127 : 70, right = width - (frame ? 50 : 23);
+  const top = frame ? 33 : 23, bottom = height - (frame ? 63 : 43);
+  const x = exponent => left + exponent / 12 * (right - left);
+  const y = exponent => top + exponent / 12 * (bottom - top);
+  const start = model.years * model.speedup;
+  ctx.font = (frame ? '22' : '11') + 'px Inter Variable, system-ui';
+  ctx.fillStyle = color('--muted');
+  ctx.strokeStyle = color('--line');
+  const speeds = ['1×', '1,000×', '1 million×', '1 billion×', '1 trillion×'];
+  for (const [index, speed] of speeds.entries()) {
+    if (!frame && width < 380 && index % 2) continue;
+    const position = index * 3;
+    const row = y(position);
+    ctx.beginPath();
+    ctx.moveTo(left, row);
+    ctx.lineTo(right, row);
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillText((start / 10 ** position).toExponential(0) + ' yr', 8, row + 4);
+    ctx.textAlign = index === 0 ? 'left' : index === speeds.length - 1 ? 'right' : 'center';
+    ctx.fillText(speed, x(position), bottom + (frame ? 32 : 21));
+  }
+  const accent = color('--quantum');
+  ctx.beginPath();
+  ctx.moveTo(x(0), y(0));
+  ctx.lineTo(x(12), y(12));
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = frame ? 5 : 3;
+  ctx.stroke();
+  const mark = Math.log10(model.speedup);
+  ctx.beginPath();
+  ctx.arc(x(mark), y(mark), frame ? 10 : 6, 0, Math.PI * 2);
+  ctx.fillStyle = color('--brand');
+  ctx.fill();
 }
