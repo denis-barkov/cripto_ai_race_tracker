@@ -44,7 +44,7 @@
       <header class="race-head">
         <div class="network-group">
           <span class="coin" id="coin" aria-hidden="true">₿</span>
-          <div><label for="network" class="visually-hidden">Network</label><select id="network"><option value="bitcoin">Bitcoin · BTC</option><option value="ethereum">Ethereum · ETH</option><option value="overview">Blockchain overview</option></select><h2 id="mechanism">Bitcoin transaction signatures</h2></div>
+          <div><label for="network" class="visually-hidden">Network</label><select id="network"><option value="bitcoin">Bitcoin · BTC</option><option value="ethereum">Ethereum · ETH</option><option value="overview">Blockchain overview</option></select><h2 id="mechanism">How Bitcoin protects transactions</h2></div>
         </div>
         <div class="segmented mode-switch" id="chart-mode" aria-label="Chart mode">
           <button type="button" id="observed" aria-pressed="true">Observed history</button>
@@ -61,58 +61,60 @@
           <div id="network-overview" class="network-overview" hidden></div>
           <div id="signature-chart">
           <div class="chart-toolbar">
-            <div><h3 id="resource-title">What would it take?</h3><p class="chart-caption" id="chart-text">Compatible resource measurements over time</p></div>
+            <div><h3 id="resource-title">What would it take?</h3><p class="chart-caption" id="chart-text">A look at today’s evidence and what could change</p></div>
             <div class="segmented compact" id="range-group" aria-label="History range" hidden>
               <button type="button" data-range="6" aria-pressed="false">6M</button>
               <button type="button" data-range="12" aria-pressed="true">1Y</button>
             </div>
           </div>
-          <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum computing</span><span><i class="line-key defense"></i> Estimated attack threshold</span><span id="envelope-key" hidden><i class="line-key band"></i> Preset capability range</span></div>
+          <details class="inline-details info-disclosure" id="chart-guide"><summary>How to read this chart</summary><p id="chart-guide-text"></p></details>
+          <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum computing</span><span><i class="line-key defense"></i> Power an attack may need</span><span id="envelope-key" hidden><i class="line-key band"></i> Range of model estimates</span></div>
           <div id="published-resources" class="published-resources" hidden></div>
           <div class="chart-frame">
-            <div id="empty-chart" class="empty-chart"><span aria-hidden="true">⌁</span><strong>Comparable measurements unavailable</strong><p>Explore a hypothetical scenario or inspect the published research below.</p><button class="button-link" type="button" id="show-future">Explore future scenarios ↗</button></div>
+            <div id="empty-chart" class="empty-chart"><span aria-hidden="true">⌁</span><strong>No comparable measurements yet</strong><p>Explore a scenario or see what researchers have tested.</p><button class="button-link" type="button" id="show-future">Explore future scenarios ↗</button></div>
             <canvas id="race-canvas" height="330" role="img" aria-label="Resource comparison chart" aria-describedby="chart-text chart-readout" hidden></canvas>
           </div>
           <div class="timeline" id="scrubber" hidden>
             <div><label for="chart-point" id="point-label">Inspect date</label><input id="chart-point" type="range" min="0" max="1" step="1" value="1"><label for="chart-date" class="visually-hidden">Chart date or year</label><select id="chart-date"></select></div>
-            <div id="chart-readout" class="readout"><span id="readout-date"></span><span><i class="line-key ability"></i> Capability <strong id="readout-capability"></strong></span><span><i class="line-key defense"></i> Requirement <strong id="readout-threshold"></strong></span></div>
+            <div id="chart-readout" class="readout"><span id="readout-date"></span><span><i class="line-key ability"></i> Computing power <strong id="readout-capability"></strong></span><span><i class="line-key defense"></i> Power an attack may need <strong id="readout-threshold"></strong></span></div>
           </div>
           <div class="milestones" id="milestones" aria-label="Chart milestones"></div>
           <div id="forecast-events" class="milestones forecast-events" aria-label="Future timeline events" hidden></div>
           <div class="chart-links"><a href="#research-basis" data-open>What moves the race ↗</a><a href="#methodology" data-open>Chart methodology ↗</a></div>
-          <details class="inline-details" id="calculation-details"><summary>How is this calculated?</summary><p id="calculation-text"></p><div id="calculation-sources"></div></details>
+          <details class="inline-details info-disclosure" id="calculation-details"><summary>How is this calculated?</summary><p id="calculation-text"></p><div id="calculation-sources"></div></details>
           </div>
         </div>
         <aside class="workspace" id="explore" aria-labelledby="explore-title">
           <div class="assessment">
-            <p class="overline" id="verdict-kicker">Public evidence</p><h3 id="verdict-title">Insufficient evidence</h3>
+            <p class="overline" id="verdict-kicker">What we know today</p><h3 id="verdict-title">Waiting for a research update</h3>
             <p id="evidence-date" class="muted"></p>
-            <details class="inline-details"><summary>Assessment details</summary><p id="explanation"></p></details>
+            <details class="inline-details info-disclosure"><summary>Assessment details</summary><p id="explanation"></p></details>
           </div>
           <div id="scenario-tools">
             <h2 id="explore-title" class="visually-hidden">Scenario settings</h2>
             <div id="future-settings">
               <div class="scenario-selects">
               <label for="defense-plan">Defense plan <select id="defense-plan"></select></label>
-              <label for="quick-horizon">Forecast horizon <select id="quick-horizon"></select></label>
+              <label for="quick-horizon">Years to explore <select id="quick-horizon"></select></label>
               </div>
-              <details class="inline-details"><summary>Scenario assumptions</summary><p id="technology-summary" class="technology-summary"></p></details>
+              <details class="inline-details info-disclosure"><summary>Scenario assumptions</summary><p id="technology-summary" class="technology-summary"></p></details>
+              <details class="inline-details info-disclosure"><summary>What does the defense plan change?</summary><p>Choose when a better protection method starts and how long it takes people to switch. This models a possible rollout. Actual use depends on when developers ship an upgrade and how users respond.</p></details>
             </div>
             <details class="disclosure custom-settings" id="custom-scenario">
               <summary>Simulate your own scenario</summary>
               <div class="inline-controls" id="scenario-controls">
                 <div id="quantum-controls">
                   <div class="sim-control quantum"><label for="quick-growth">Quantum growth <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="120" step="any"></div>
-                  <div class="sim-control ai"><label for="quick-reduction">Algorithm efficiency <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25" aria-describedby="ai-hint"></div>
+                  <div class="sim-control ai"><label for="quick-reduction">How much easier could an attack get? <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25" aria-describedby="ai-hint"><p id="ai-hint" class="visually-hidden"></p></div>
                 </div>
                 <div class="sim-control defense" id="activation-control"><label for="quick-activation">Protection starts <output id="activation-output" for="quick-activation"></output></label><input id="quick-activation" type="range" min="0" max="25" step=".5"></div>
-                <div class="sim-control defense" id="migration-control"><label for="quick-migration">Time to migrate <output id="migration-output" for="quick-migration"></output></label><input id="quick-migration" type="range" min="1" max="20" step=".5"></div>
-                <details class="disclosure advanced" id="advanced">
+                <div class="sim-control defense" id="migration-control"><label for="quick-migration">Time to switch to new protection <output id="migration-output" for="quick-migration"></output></label><input id="quick-migration" type="range" min="1" max="20" step=".5"></div>
+                <details class="disclosure advanced info-disclosure" id="advanced">
                   <summary>Advanced assumptions</summary>
-                  <p id="ai-hint"></p>
+                  <p>Computing power here is the number of usable quantum bits (logical qubits). These inputs represent the machine’s starting size and the size an attack might need.</p>
                   <div class="numeric-controls">
-                    <label for="quick-initial">Starting logical qubits</label><input id="quick-initial" type="number" min="1" max="10000" step="1" required>
-                    <label for="quick-requirement">Required logical qubits</label><input id="quick-requirement" type="number" min="1" max="10000" step="1" required>
+                    <label for="quick-initial">Starting computing power</label><input id="quick-initial" type="number" min="1" max="10000" step="1" required>
+                    <label for="quick-requirement">Power an attack may need</label><input id="quick-requirement" type="number" min="1" max="10000" step="1" required>
                   </div>
                 </details>
                 <button class="button-link" id="reset-scenario" type="button">Reset custom settings</button>
@@ -120,17 +122,17 @@
             </details>
           </div>
           <div class="outcome" id="classical-result" hidden>
-            <label for="classical-operations">Hypothetical curve operations per second</label>
+            <label for="classical-operations">Assumed calculation steps per second</label>
             <input id="classical-operations" type="number" min="1" max="1e30" step="any" value="1000000000000">
-            <label for="classical-efficiency">Hypothetical algorithmic speedup</label>
+            <label for="classical-efficiency">Assumed speedup from a better method</label>
             <input id="classical-efficiency" type="number" min="1" max="1e12" step="any" value="1">
             <strong id="classical-duration"></strong>
           </div>
           <div class="outcome" id="scenario-result" hidden>
             <p class="overline" id="outcome-label">When the lines meet</p><strong id="quick-result"></strong>
-            <details class="inline-details"><summary>How to read this result</summary><p id="scenario-explanation"></p></details>
-            <div class="adoption"><label for="adoption-meter" id="adoption-label">Scenario migration</label><strong id="adoption-value"></strong><meter id="adoption-meter" min="0" max="100" value="0"></meter></div>
-            <canvas id="adoption-chart" role="img" aria-label="Hypothetical migration from start to horizon" aria-describedby="adoption-label adoption-value" hidden></canvas>
+            <details class="inline-details info-disclosure"><summary>How to read this result</summary><p id="scenario-explanation"></p></details>
+            <div class="adoption"><label for="adoption-meter" id="adoption-label">Using new protection in this scenario</label><strong id="adoption-value"></strong><meter id="adoption-meter" min="0" max="100" value="0"></meter></div>
+            <canvas id="adoption-chart" role="img" aria-label="Estimated share using new protection over time" aria-describedby="adoption-label adoption-value" hidden></canvas>
           </div>
         </aside>
       </div>
@@ -147,8 +149,9 @@
     <div class="dashboard-row">
       <section class="panel section" id="defenses" aria-labelledby="defenses-title">
         <header class="section-heading"><div><p class="overline">Protection roadmap</p><h2 id="defenses-title">Blockchain defenses</h2></div><strong id="defense-network" class="network-label">Bitcoin</strong></header>
+        <details class="inline-details info-disclosure"><summary>How close are upgrades to reaching users?</summary><p>A proposal is an idea. Testing checks whether the upgrade works. A usable upgrade still needs people to switch before it protects their activity.</p></details>
         <div id="defense-cards"></div>
-        <details class="disclosure"><summary>Bitcoin network context</summary><div id="metrics" class="metric-grid"></div></details>
+        <details class="disclosure info-disclosure"><summary>Bitcoin network activity</summary><p>These readings show market price and network activity. They do not measure how hard Bitcoin’s signatures are to break.</p><div id="metrics" class="metric-grid"></div></details>
       </section>
       <section class="panel section" id="community" aria-labelledby="community-title" hidden>
         <header class="section-heading"><div><p class="overline">Public sentiment</p><h2 id="community-title">Community pulse</h2></div><a id="form-link" class="primary" target="_blank" rel="noopener noreferrer" hidden>Share today’s opinion ↗</a><span id="community-demo-tag" class="tag" hidden>Simulated opinions</span></header>
@@ -170,7 +173,7 @@
       <header class="section-heading"><div><p class="overline">Sources and assumptions</p><h2 id="evidence-title">Evidence &amp; intelligence</h2></div></header>
       <details class="disclosure" id="evidence-library"><summary>Research milestones and primary sources</summary><div id="evidence-cards"></div></details>
       <details class="disclosure"><summary>Source health and recent findings</summary><p id="source-counts"></p><ul id="sources"></ul><ul id="findings"></ul></details>
-      <details class="disclosure" id="extraction-library" hidden><summary>Source-backed automated research extracts</summary><ul id="extraction-list"></ul></details>
+      <details class="disclosure" id="extraction-library" hidden><summary>Measurements from original sources</summary><ul id="extraction-list"></ul></details>
       <details class="disclosure" id="methodology"><summary>Chart and scenario methodology</summary>
         <p>Physical qubits are hardware components. Logical qubits encode information with error correction. Comparing capability with an estimate requires the same workload, reliable gate types and counts, error budget, and execution time. Those conditions cannot currently be checked for the published evidence. Demo history uses simulated, normalized values.</p>
         <p>In a scenario, quantum capability grows at the chosen annual rate. The chosen algorithmic improvement is defined over a fixed reference period so changing the forecast window preserves the model assumptions. A crossover meets one modeled resource requirement. Protection activation and migration determine the separate share of legacy usage.</p>

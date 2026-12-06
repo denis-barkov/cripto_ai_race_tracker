@@ -3,25 +3,29 @@ import { quantumRoadmap, roadmapGrowth, secondsPerYear } from './science.mjs';
 const accelerationPoints = 20;
 export const technologyScenarios = {
   classical: {
-    label: 'Classical computing only', quantum: false, evidenceId: 'nist-classical',
+    label: 'Classical computing only', quantum: false,
+    takeaway: 'With known methods, a direct attack would take an enormous amount of computing work.', evidenceId: 'nist-classical',
     measurement: 'Roughly 128 bits of classical security for 256-bit-order elliptic curves under known methods',
     comparison: 'Conventional computers use classical methods. Published security-strength estimates describe computational work, with no calendar date for a mathematical breakthrough.',
     outcome: 'A generic work estimate can be converted into a duration using a hypothetical elliptic-curve operations rate.',
   },
   ai: {
-    label: 'AI without quantum', quantum: false, evidenceId: 'ncsc-ai-pq',
+    label: 'AI without quantum', quantum: false,
+    takeaway: 'AI may help researchers look for weaknesses. We don’t have a measured gain for these signatures.', evidenceId: 'ncsc-ai-pq',
     measurement: 'No validated efficiency gain for these signature workloads',
     comparison: 'AI can accelerate research or uncover weaknesses. The cited research supplies no quantified improvement for these signature schemes.',
     outcome: 'Not estimable. AI without quantum capability has no demonstrated, quantified effect for this comparison.',
   },
   quantum: {
-    label: 'Quantum roadmap', quantum: true, evidenceId: 'ibm-roadmap',
+    label: 'Quantum roadmap', quantum: true,
+    takeaway: 'Explore how announced plans for bigger quantum computers might change the picture.', evidenceId: 'ibm-roadmap',
     measurement: 'IBM’s Starling target pairs 200 logical qubits with 100 million operations',
     comparison: 'Reliable quantum operations change the computational problem. IBM’s fault-tolerance targets give context. The selected curve interpolates between the two announced qubit targets and extrapolates beyond them.',
     growth: 100 * roadmapGrowth(quantumRoadmap), reduction: 1,
   },
   accelerated: {
-    label: 'AI-accelerated quantum', quantum: true, evidenceId: 'secp256k1-estimate',
+    label: 'AI-accelerated quantum', quantum: true,
+    takeaway: 'Explore what could change if hardware improves faster and attacks need less computing power.', evidenceId: 'secp256k1-estimate',
     measurement: 'Compare estimates by matched logical qubits, gate types, error budgets and execution time',
     comparison: 'Better attack algorithms could reduce the resources needed on a quantum system. The preset assumes faster hardware progress and algorithmic gains, with no quantified AI effect established.',
     growth: 100 * roadmapGrowth(quantumRoadmap) + accelerationPoints, extraGrowth: accelerationPoints, reduction: 2,

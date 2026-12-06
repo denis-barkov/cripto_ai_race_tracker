@@ -1,8 +1,9 @@
 import { calendarYear } from '../config/scenario.mjs';
 import { lenses } from '../config/application.mjs';
+import { riskHeadline } from './assessment.mjs';
 import { drawRace } from './chart.mjs';
 import { shareScenario } from './race-controls.mjs';
-import { byId, link } from './dom.mjs';
+import { byId, formatDate, link } from './dom.mjs';
 
 const dialog = byId('share-dialog');
 const post = byId('share-post');
@@ -18,7 +19,7 @@ let imageUrl;
 
 let renderNumber = 0;
 
-function paintSummary(title, scenario) {
+function paintSummary({ title, takeaway, evidenceGap, scenario, timestamp, url, stories }) {
   const canvas = document.createElement('canvas');
   canvas.width = 1200;
   canvas.height = 630;
@@ -45,32 +46,37 @@ function paintSummary(title, scenario) {
   context.roundRect(48, 39, 8, 42, 4);
   context.fill();
   write(title, 74, 74, 50);
+  write(takeaway, 74, 114, 28, '--quantum', evidenceGap ? 730 : 1060);
+  if (evidenceGap) write('No measured trend yet', 860, 114, 21, '--muted', 290);
   if (scenario) {
-    const hasHeadlines = Boolean(headlines.length);
-    const height = hasHeadlines ? 379 : 437;
+    const height = stories.length ? 310 : 365;
     const chart = document.createElement('canvas');
     context.fillStyle = color('--surface');
     context.beginPath();
-    context.roundRect(48, 105, 1104, height + 61, 23);
+    context.roundRect(48, 136, 1104, height + 64, 23);
     context.fill();
-    write(scenario.badge, 69, 148, 23, '--muted', 306);
-    write('●  Quantum computing', 400, 148, 25, '--capability', 285);
-    write('– –  Estimated attack threshold', 699, 148, 25, '--threshold', 420);
+    write(scenario.badge, 69, 177, 23, '--muted', 306);
+    write('●  Quantum computing', 400, 177, 25, '--capability', 285);
+    write('– –  Power an attack may need', 699, 177, 25, '--threshold', 431);
     drawRace(chart, scenario, { width: 1072, height, palette });
-    context.drawImage(chart, 64, 158);
+    context.drawImage(chart, 64, 190);
     context.save();
-    context.translate(67, 158 + height / 2);
+    context.translate(67, 190 + height / 2);
     context.rotate(-Math.PI / 2);
     context.textAlign = 'center';
     write(scenario.units, 0, 0, 16, '--muted');
     context.restore();
-    if (hasHeadlines) {
-      headlines.slice(0, 2).forEach((item, index) => {
-        write('•', 56, 577 + index * 33, 25, '--brand');
-        write(item.title, 82, 577 + index * 33, 25);
-      });
-    }
+  } else {
+    write('No comparable timeline yet', 74, 233, 44);
+    write('Explore the research and try a future scenario.', 74, 284, 29, '--muted');
   }
+  stories.forEach((item, index) => {
+    const y = 546 + index * 31;
+    write('•', 56, y, 24, '--brand');
+    write(item.title, 79, y, 24);
+  });
+  if (timestamp) write('Data updated ' + timestamp, 56, 610, 19, '--muted', url ? 484 : 1080);
+  if (url) write(url.replace(/\/$/, ''), timestamp ? 548 : 56, 610, 19, '--muted');
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 }
 
@@ -90,13 +96,16 @@ async function openShare(general) {
   const label = lenses[network]?.name ?? 'Blockchain';
   const title = 'The Crypto Race · AI vs. ' + label;
   const scenario = general ? null : shareScenario();
+  const takeaway = riskHeadline(release, network);
+  const timestamp = release?.mode === 'live' && release.publishedAt ? formatDate(release.publishedAt) : '';
+  const evidenceGap = Boolean(timestamp && takeaway === 'No practical break shown');
   byId('share-title').textContent = general ? 'Share Project' : 'Share the Current Race';
   post.value = general
     ? 'The Crypto Race tracks AI, quantum computing and blockchain security. Explore the evidence and run your own scenario.\n' + url
-    : [title, scenario ? scenario.label + (scenario.crossing
+    : [title, takeaway + '.', scenario ? scenario.label + (scenario.crossing
       ? ' · The lines meet around ' + calendarYear(scenario.origin, scenario.crossing.year) + ' in this model.'
       : ' · The lines stay apart in this time window.') : 'Explore the latest research.',
-      release?.mode === 'live' && release.publishedAt ? 'Data snapshot: ' + release.publishedAt.slice(0, 10) : '',
+      timestamp ? 'Data updated ' + timestamp : '',
       ...headlines.slice(0, 2).map(item => item.title), url].filter(Boolean).join('\n');
   const encode = encodeURIComponent;
   const platform = (href, name) => {
@@ -114,16 +123,13 @@ async function openShare(general) {
   native.hidden = !navigator.share;
   dialog.showModal();
   if (general) return;
-  if (!scenario) {
-    output.textContent = 'A scenario chart will be available once research data loads.';
-    return;
-  }
   await document.fonts.ready;
-  const blob = await paintSummary(title, scenario);
+  const blob = await paintSummary({ title, takeaway, evidenceGap, scenario, timestamp, url, stories: headlines.slice(0, 2) });
   if (!blob || !dialog.open || request !== renderNumber) return;
   file = new File([blob], 'the-crypto-race.png', { type: blob.type });
   imageUrl = URL.createObjectURL(file);
-  image.alt = 'Shareable race chart: AI vs. ' + label + ', ' + scenario.label;
+  image.alt = scenario ? 'Shareable race chart: AI vs. ' + label + ', ' + scenario.label + '. ' + takeaway + '.'
+    : 'Shareable race summary: AI vs. ' + label + '. ' + takeaway + '. No comparable timeline yet.';
   image.src = download.href = imageUrl;
   download.hidden = image.hidden = false;
 }

@@ -1,5 +1,6 @@
 import { classicalYears, roadmapGrowth } from '../config/science.mjs';
-import { defenseRoadmap } from './defense-roadmap.mjs';
+import { riskHeadline } from './assessment.mjs';
+import { defenseName, defenseRoadmap } from './defense-roadmap.mjs';
 import { lenses } from '../config/application.mjs';
 import { defenses, evidence } from '../config/evidence.mjs';
 import { calendarDate, calendarYear, defensePlans, horizons, improvementPeriod, scenarioDefaults,
@@ -124,7 +125,7 @@ function inspect(index) {
   chartModel.tooltip = true;
   paintReadout(point);
   if (view === 'future') {
-    paintAdoption(point.adoption, 'Migrated by ' + yearLabel(point.year));
+    paintAdoption(point.adoption, 'Using new protection by ' + yearLabel(point.year));
     adoptionModel.selected = point.year;
     adoptionModel.adoption = point.adoption;
   }
@@ -142,19 +143,19 @@ function overview() {
     coin.setAttribute('aria-hidden', 'true');
     coin.dataset.network = id;
     const title = el('div');
-    title.append(el('h4', lens.name), el('p', lens.mechanism));
-    heading.append(coin, title, el('span', release?.comparison[id]?.status ?? 'Insufficient evidence', 'tag'));
+    title.append(el('h4', lens.name), el('p', lens.displayTitle));
+    heading.append(coin, title, el('span', riskHeadline(release, id), 'tag'));
     row.append(heading);
     const roadmap = (release?.defenses ?? defenses).filter(item => item.network === id);
     const milestones = el('div', undefined, 'overview-stages');
     for (const item of roadmap) {
       const milestone = el('div');
       const label = el('p');
-      label.append(el('strong', item.title), el('span', item.stage, 'stage'));
+      label.append(el('strong', defenseName(item)), el('span', item.stage, 'stage'));
       milestone.append(label, defenseRoadmap(item.stage));
       milestones.append(milestone);
     }
-    const details = el('details', undefined, 'inline-details');
+    const details = el('details', undefined, 'inline-details info-disclosure');
     details.append(el('summary', 'Scope and sources'), el('p', lens.scope), el('p', lens.explanation));
     for (const item of roadmap) {
       const source = sources.find(entry => entry.id === item.evidenceId);
@@ -183,9 +184,9 @@ function forecastEvents(scenario, rollout, crossing, isQuantum, references) {
   const milestones = [
     ...roadmap,
     { year: isQuantum && recorded().length ? 0 : null, label: 'Latest simulated sample', kind: 'sample' },
-    { year: rollout.activation, label: 'Protection activation', kind: 'protection' },
-    { year: rollout.completion, label: 'Migration completion', kind: 'protection' },
-    { year: crossing?.year ?? null, label: 'Resource crossover', kind: 'crossover' },
+    { year: rollout.activation, label: 'New protection starts', kind: 'protection' },
+    { year: rollout.completion, label: 'Switch to new protection ends', kind: 'protection' },
+    { year: crossing?.year ?? null, label: 'Lines meet in this model', kind: 'crossover' },
   ].filter(event => event.year !== null && event.year >= 0 && event.year <= scenario.horizon)
     .sort((a, b) => a.year - b.year);
   byId('forecast-events').replaceChildren(...milestones.map(event => {
@@ -207,11 +208,11 @@ export function shareScenario() {
     const { origin, projection, envelope, crossing } = chartModel;
     const preset = technologyScenarios[technology];
     const isDemo = release?.mode === 'fixture';
-    const custom = customBaseline || Number(controls.growth.value) !== technologyGrowth(preset) ||
+    const custom = customBaseline || Math.abs(Number(controls.growth.value) - technologyGrowth(preset)) > 1e-9 ||
       Number(controls.reduction.value) !== preset.reduction;
     const badge = isDemo ? 'Demo scenario' : custom ? 'Custom scenario'
       : technology === 'accelerated' ? 'Accelerated scenario' : 'Roadmap scenario';
-    return { origin, projection, envelope, crossing, badge, units: isDemo ? 'Demo units' : 'Error-corrected qubits',
+    return { origin, projection, envelope, crossing, badge, units: isDemo ? 'Demo units' : 'Working quantum bits',
       label: isDemo || custom ? badge : preset.label };
   }
   const science = release?.science?.[network.value === 'overview' ? 'bitcoin' : network.value];
@@ -222,7 +223,7 @@ export function shareScenario() {
   if (!model) return null;
   return {
     origin: Date.UTC(science.roadmap.start.year, 0, 1), projection: model.samples,
-    crossing: crossoverPoint(model, scenario), units: 'Error-corrected qubits', label: technologyScenarios.quantum.label, badge: 'Roadmap scenario',
+    crossing: crossoverPoint(model, scenario), units: 'Working quantum bits', label: technologyScenarios.quantum.label, badge: 'Roadmap scenario',
   };
 }
 
@@ -251,27 +252,28 @@ function render() {
     return index < 0 || !past[index] ? [] : [{ ...mark, index }];
   }) : [];
   const science = publishedScience();
+  const priorEstimateDetailsOpen = byId('published-resources').querySelector('details')?.open;
   const estimates = byId('published-resources');
   estimates.hidden = !(historical && science && !overviewActive);
   if (!estimates.hidden) {
-    const largest = Math.max(...science.study.options.map(option => option.qubits));
-    estimates.replaceChildren(el('strong', 'Research estimates'), el('p', 'What might it take to break these signatures?'));
+    estimates.replaceChildren(el('strong', 'Research estimates'),
+      el('p', 'We don’t have a full test that shows how close today’s machines are. Researchers have estimated what an attack would take.'));
+    const details = el('details', undefined, 'inline-details info-disclosure');
+    const values = el('ul');
     for (const { qubits, toffoli } of science.study.options) {
-      const row = el('div', undefined, 'resource-bar');
-      const label = fmt.format(qubits) + ' error-corrected qubits · ' + fmt.format(toffoli) + ' specialized quantum steps';
-      const bar = el('meter');
-      bar.max = largest; bar.value = qubits; bar.setAttribute('aria-label', label);
-      row.append(el('span', label), bar);
-      estimates.append(row);
+      values.append(el('li', fmt.format(qubits) + ' logical qubits · ' + fmt.format(toffoli) + ' Toffoli gates'));
     }
-    estimates.append(link(science.study.source.url, 'Original study · ' + science.study.source.date + ' ↗'));
+    details.append(el('summary', 'See what researchers measured and estimated'),
+      el('p', 'Logical qubits are quantum bits built to handle errors. A Toffoli gate is one kind of operation on those bits. The designs trade machine size for the number of steps needed. Neither number on its own shows how close a real machine is.'),
+      values, link(science.study.source.url, 'Attack estimates · ' + science.study.source.date + ' ↗'));
     const hardware = science.hardwareObservation;
     if (hardware) {
-      estimates.append(el('p', 'Hardware demonstration · ' + hardware.qubits + ' error-corrected qubits in ' +
-        hardware.workload.toLowerCase() + ' · ' + hardware.architecture + '.'),
-      link(hardware.source.url, 'Experiment · ' + hardware.source.date + ' ↗'));
+      details.append(el('p', 'Researchers demonstrated ' + hardware.qubits + ' logical qubits in a different kind of calculation.'),
+        link(hardware.source.url, 'Lab experiment · ' + hardware.source.date + ' ↗'));
     }
-    if (science.study.extractedOn) estimates.append(el('small', 'Source text collected and matched ' + science.study.extractedOn));
+    if (science.study.extractedOn) details.append(el('p', 'Checked against the original source on ' + science.study.extractedOn + '.'));
+    details.open = Boolean(priorEstimateDetailsOpen);
+    estimates.append(details);
   }
   const events = historical || overviewActive ? [] : forecastEvents(scenario, rollout, crossing, tech.quantum, references);
   if (historical || overviewActive) byId('forecast-events').hidden = true;
@@ -296,7 +298,7 @@ function render() {
   for (const button of byId('preset-group').children) button.setAttribute('aria-pressed', String(button.dataset.technology === technology));
   byId('range-group').hidden = !historical || !demo;
   byId('empty-chart').hidden = points.length > 0 || !estimates.hidden || (!historical && !tech.quantum && technology === 'classical');
-  byId('empty-chart').querySelector('strong').textContent = historical ? 'Comparable measurements unavailable' :
+  byId('empty-chart').querySelector('strong').textContent = historical ? 'No comparable measurements yet' :
     tech.quantum ? 'Enter values within the allowed ranges' : tech.label;
   byId('empty-chart').querySelector('p').textContent = historical ? 'Explore a hypothetical scenario or inspect the published research below.' :
     tech.quantum ? 'Check the starting capability and resource requirement.' : tech.outcome;
@@ -306,20 +308,20 @@ function render() {
   byId('envelope-key').hidden = historical;
   byId('chart-key').classList.toggle('projected', !historical);
   byId('chart-text').textContent = historical
-    ? demo ? 'Simulated history · illustrative resource units' : 'Scientific record · published estimates and evidence gaps'
-    : tech.quantum ? 'Hypothetical projection · ' + (demo ? 'illustrative units' : 'logical qubits') + ' · log scale' : 'Qualitative assessment · no shared resource scale';
+    ? demo ? 'Demo only · made-up history for practice' : 'Published research · no measured trend yet'
+    : tech.quantum ? 'Future scenario · what could happen under these assumptions' : 'What research tells us today';
   byId('resource-title').textContent = historical ? 'What would it take?' : tech.quantum ? 'Quantum computing vs. the attack threshold' : 'What the evidence supports';
-  byId('mechanism').textContent = lenses[id]?.mechanism ?? Object.values(lenses).map(lens => lens.name).join(' and ');
+  byId('mechanism').textContent = lenses[id]?.displayTitle ?? Object.values(lenses).map(lens => lens.name).join(' and ');
   byId('coin').textContent = lenses[id]?.icon ?? '◎';
   byId('coin').dataset.network = id;
 
   const latest = allSamples.at(-1);
-  const verdict = overviewActive ? 'Different paths to protection' : demo && latest ? 'Defenses ahead' : release?.comparison[id]?.status ?? 'Insufficient evidence';
-  byId('verdict-kicker').textContent = demo && !overviewActive ? 'Simulated assessment' : 'Public evidence';
+  const verdict = overviewActive ? 'Different paths to protection' : demo && latest ? 'Defenses ahead' : riskHeadline(release, id);
+  byId('verdict-kicker').textContent = demo && !overviewActive ? 'Demo assessment' : 'What we know today';
   byId('verdict-title').textContent = verdict;
-  byId('explanation').textContent = overviewActive ? 'Compare the two networks by signature mechanism and documented defense stage.' :
+  byId('explanation').textContent = overviewActive ? 'See what protects each network and which upgrades developers are working on.' :
     demo && latest ? percent(latest.capability / latest.threshold) + ' of the simulated resource requirement met.' :
-    'Available studies lack matched evidence on workload, reliability and runtime.';
+    'The public studies we reviewed haven’t shown a quantum computer running this attack reliably from start to finish. There’s no verified rate at which it’s getting closer.';
   const cite = references.filter(item => (overviewActive || item.networks.includes(id)) && item.date)
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   byId('evidence-date').replaceChildren(...(cite ? ['Latest cited evidence · ', link(cite.url, cite.date + ' ↗')] : []));
@@ -327,10 +329,14 @@ function render() {
   byId('technology-summary').replaceChildren(tech.comparison + ' ', link(scenarioSource.url, scenarioSource.organization + ' ↗'));
   byId('quantum-controls').hidden = byId('advanced').hidden = !tech.quantum;
   byId('activation-control').hidden = byId('migration-control').hidden = scenario.activation === null;
-  byId('ai-hint').textContent = 'The efficiency factor is the modeled reduction in attack resources after ' + improvementPeriod + ' years.';
+  byId('ai-hint').textContent = 'This changes how much less computing power an attack would need after ' + improvementPeriod + ' years.';
+  byId('chart-guide-text').textContent = historical
+    ? demo ? 'The chart uses sample values to show how the timeline works.' : 'The lab tests and attack estimates measure different tasks. We need like-for-like tests to plot measured progress.'
+    : !tech.quantum ? tech.outcome :
+      'The pink line shows how large a quantum computer might become. The green line shows how large it might need to be for this attack. If they meet, the model has reached one size estimate. The attack would still need to run successfully. Each step up the vertical scale represents a tenfold increase.';
 
   const outcome = !tech.quantum ? 'No modeled date' : !model ? 'Check assumptions' :
-    hasCrossing ? yearLabel(model.crossing) + ' · about ' + years(model.crossing) : 'Beyond ' + yearLabel(scenario.horizon);
+    hasCrossing ? yearLabel(model.crossing) : 'Beyond ' + yearLabel(scenario.horizon);
   const classical = !historical && !overviewActive && !tech.quantum;
   byId('classical-result').hidden = !classical || technology === 'ai';
   const duration = operations.validity.valid && efficiency.validity.valid ? classicalYears(Number(operations.value), Number(efficiency.value)) : null;
@@ -354,13 +360,13 @@ function render() {
     link(evidence.find(item => item.id === 'nist-classical').url, 'NIST guidance ↗'),
   ] : []));
   byId('scenario-result').hidden = historical || overviewActive;
-  byId('outcome-label').textContent = tech.quantum ? 'When the lines meet' : 'Signature attack outlook';
+  byId('outcome-label').textContent = tech.quantum ? 'When the lines meet' : 'What we can say about timing';
   byId('quick-result').textContent = outcome;
   byId('scenario-explanation').textContent = !tech.quantum ? tech.outcome : !model ? 'Use the allowed ranges under Advanced assumptions.' :
-    hasCrossing ? 'In this model, quantum computers reach the estimated size needed. A real machine would still have to run the whole attack reliably.'
+    hasCrossing ? 'The lines meet about ' + years(model.crossing) + ' after the model starts in ' + yearLabel(0) + '. A real machine would still have to run the whole attack reliably.'
     : 'In this model, the lines stay apart within the selected years.';
-  byId('compact-assessment').textContent = historical || overviewActive ? verdict : 'Hypothetical outlook';
-  byId('compact-outcome').textContent = historical || overviewActive ? '' : outcome;
+  byId('compact-assessment').textContent = demo && !historical ? 'Demo scenario' : verdict;
+  byId('compact-outcome').textContent = !historical && hasCrossing ? 'Model · ' + yearLabel(model.crossing) : '';
   byId('growth-output').textContent = '+' + (Math.round(Number(controls.growth.value) * 10) / 10) + '% / yr';
   byId('reduction-output').textContent = '×' + controls.reduction.value;
   byId('activation-output').textContent = scenario.activation === null ? 'No upgrade' : yearLabel(scenario.activation);
@@ -368,8 +374,8 @@ function render() {
   const inspection = inspected != null && !historical && point;
   const selected = inspection ? point.year : model?.crossing ?? scenario.horizon;
   const adoption = rollout.at(selected);
-  paintAdoption(adoption, inspection ? 'Migrated by ' + yearLabel(selected) :
-    hasCrossing ? 'Migrated at crossover' : 'Migrated by ' + yearLabel(selected));
+  paintAdoption(adoption, inspection ? 'Using new protection by ' + yearLabel(selected) :
+    hasCrossing ? 'Using new protection when the lines meet' : 'Using new protection by ' + yearLabel(selected));
   adoptionCanvas.hidden = historical || overviewActive;
   adoptionModel = { scenario, origin, selected, adoption, finalShare: rollout.adoptionAtEnd };
 

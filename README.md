@@ -4,11 +4,11 @@
 
 The Crypto Race follows AI, quantum computing, and blockchain security, with Bitcoin as the flagship and Ethereum as a second lens. Compare published research, follow developments in post-quantum protection, and change the assumptions in the interactive simulator. The observatory separates demonstrated results, published estimates, and hypothetical scenarios.
 
-![The Crypto Race, showing the Bitcoin security assessment and published resource estimates](doc/observatory.png)
+![The Crypto Race, showing the Bitcoin outlook and the limits of today’s evidence](doc/observatory.png)
 
 An independent educational project by **Denis Barkov**. For corrections, ideas, or collaboration, use the creator’s contact link on the site when available. The site does not provide investment recommendations. [Scientific methodology](doc/methodology.md) · [MIT license](LICENSE) · [Inter font license](site/static/fonts/OFL-Inter.txt)
 
-## Run locally · 0.4.1v
+## Run locally · 0.4.2v
 
 Use Node.js 24.22 or another version supported by the pinned Cloudflare CLI (`^22.23.0`, `^24.22.0`, or `^26.12.0`). The browser application uses Vite, standard HTML, CSS, JavaScript, and Canvas. The same audited static files are served through the Cloudflare runtime locally and prepared for Cloudflare Pages Direct Upload. A private Node.js runner handles all collection, OpenAI calls, and release creation.
 
@@ -52,7 +52,7 @@ Public does not mean unlicensed: publish normalized facts, permitted excerpts an
 
 ## User experience
 
-The Race and Explore share one chart workspace. The live site opens on the quantum roadmap chart. Observed history shows published research estimates while comparable measurements remain unavailable. Share the Current Race creates a PNG of the selected quantum scenario with a separate prepared post. Classical scenarios can estimate computational duration from a hypothetical useful operations rate. AI without quantum stays qualitative. Quantum scenarios use published inputs with explicitly hypothetical growth and reduction assumptions. The defense plan controls a separate migration trajectory. The blockchain overview compares individual mechanisms and protection stages. All calculations run in the browser. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The countdown displays the next scheduled update, with the last successful publication in its details.
+The Race and Explore share one chart workspace. The live site opens on the quantum roadmap chart. Observed history shows published research estimates while comparable measurements remain unavailable. Share the Current Race creates a PNG that separates what the evidence shows today from the selected scenario. Information controls explain the chart, research estimates, and upgrade stages. Classical scenarios can estimate computational duration from a hypothetical useful operations rate. AI without quantum stays qualitative. Quantum scenarios use published inputs with explicitly hypothetical growth and reduction assumptions. The defense plan controls a separate migration trajectory. The blockchain overview compares individual mechanisms and protection stages. All calculations run in the browser. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The countdown displays the next scheduled update, with the last successful publication in its details.
 
 ## Cloudflare: free-tier protection policy
 

@@ -245,8 +245,6 @@ details[open] > :not(summary) { animation: reveal-detail var(--speed) ease-out; 
 .latest li + li { margin-block-start: .3rem; }
 .published-resources { display: grid; gap: .65rem; padding: 1rem; border: 1px solid currentColor; border-radius: 1rem; }
 .published-resources p { margin: 0; }
-.resource-bar { display: grid; gap: .25rem; }
-.resource-bar meter { inline-size: 100%; }
 #calculation-sources { display: flex; flex-wrap: wrap; gap: .75rem; }
 .personal { padding-block: 1rem; }
 .personal-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
@@ -258,3 +256,21 @@ details[open] > :not(summary) { animation: reveal-detail var(--speed) ease-out; 
 #share-dialog img { width: 100%; border-radius: .65rem; }
 #share-dialog textarea { width: 100%; font: inherit; }
 .share-actions { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; padding-block: .4rem; }
+
+.info-disclosure > summary { display: flex; align-items: center; gap: .45rem; min-block-size: 1.85rem; }
+.info-disclosure > summary::before {
+  content: 'i' / '';
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+.info-disclosure[open] > summary::before { background: var(--quantum); color: var(--surface); border-color: var(--quantum); }
+@media (pointer: coarse) {
+  .info-disclosure > summary { min-block-size: 2.75rem; }
+}

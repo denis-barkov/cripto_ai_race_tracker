@@ -1,7 +1,7 @@
 import { updateSharing } from './share.mjs';
 import { editorialDevelopments } from '../config/science.mjs';
 import { publicFormUrl } from '../config/community.mjs';
-import { defenseRoadmap } from './defense-roadmap.mjs';
+import { defenseName, defenseRoadmap } from './defense-roadmap.mjs';
 import { settings, lenses, questions } from '../config/application.mjs';
 import { evidence, defenses } from '../config/evidence.mjs';
 import { technologyScenarios } from '../config/scenario.mjs';
@@ -21,7 +21,9 @@ const developmentTime = new Intl.DateTimeFormat('en', { hour: '2-digit', minute:
 const developmentDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 function renderPublicFeatures() {
-  const items = (current?.developments ?? editorialDevelopments).filter(item => item.date).slice(0, 3);
+  const knownHeadlines = new Map(editorialDevelopments.map(item => [item.url, item.title]));
+  const items = (current?.developments ?? editorialDevelopments)
+    .map(item => ({ ...item, title: knownHeadlines.get(item.url) ?? item.title })).filter(item => item.date).slice(0, 3);
   const today = new Date().toISOString().slice(0, 10);
   byId('latest-content').hidden = !items.length;
   byId('latest-title').textContent = items.some(item => item.date.slice(0, 10) === today) ? 'Today’s Latest' : 'Latest Developments';
@@ -91,23 +93,24 @@ function renderEvidence() {
   }));
   const references = new Map([...evidence, ...items].map(item => [item.id, item]));
   const themes = [
-    ['AI', 'ncsc-ai-pq', 'Research context', 'AI-assisted cryptanalysis research'],
-    ['Quantum computing', 'ibm-roadmap', 'Future assumptions', 'Hardware roadmap targets'],
-    ['Blockchain defenses', 'eth-pq-update', 'Protection readiness', 'Ethereum migration planning'],
+    ['AI', 'ncsc-ai-pq', 'AI can help researchers look for weaknesses', 'There’s no measured speedup for breaking the signatures we track.'],
+    ['Quantum computing', 'ibm-roadmap', 'Hardware makers are aiming for bigger machines', 'IBM’s announced targets help us model what could change.'],
+    ['Blockchain defenses', 'eth-pq-update', 'Developers are working on stronger protection', 'Ethereum has outlined plans for a future upgrade.'],
   ];
-  byId('race-intelligence').replaceChildren(...themes.map(([title, id, impact, relevance]) => {
+  byId('race-intelligence').replaceChildren(...themes.map(([title, id, headline, takeaway]) => {
     const item = references.get(id);
     const card = el('article', undefined, 'evidence-theme');
-    const details = el('details', undefined, 'inline-details');
-    details.append(el('summary', 'Details'), el('p', item.summary));
-    card.append(el('p', title, 'overline'), el('h3', item.title), el('p', relevance),
-      el('p', impact + ' · ' + (item.date ?? 'Living roadmap')), citation(item), details);
+    const details = el('details', undefined, 'inline-details info-disclosure');
+    details.append(el('summary', 'What the source says'), el('p', item.summary), citation(item));
+    card.append(el('p', title, 'overline'), el('h3', headline), el('p', takeaway), details);
     return card;
   }));
   byId('technology-cards').replaceChildren(...Object.values(technologyScenarios).map(tech => {
     const card = el('article', undefined, 'evidence-theme');
     const item = references.get(tech.evidenceId);
-    card.append(el('h3', tech.label), el('strong', tech.measurement), el('p', tech.comparison), citation(item));
+    const details = el('details', undefined, 'inline-details info-disclosure');
+    details.append(el('summary', 'Evidence and assumptions'), el('p', tech.measurement), el('p', tech.comparison), citation(item));
+    card.append(el('h3', tech.label), el('p', tech.takeaway), details);
     return card;
   }));
   const sourceIds = ['nist-classical', 'ncsc-ai-pq', 'ibm-roadmap', 'secp256k1-estimate', 'nist-pq', 'eth-pq-security', 'bip-360', 'bip-361'];
@@ -137,8 +140,8 @@ function renderEvidence() {
   }) : [el('li', 'No matched headlines in the current snapshot.')]));
   const metrics = [
     ['price', 'BTC/USD', value => '$' + fmt.format(value)],
-    ['height', 'Block height', fmt.format],
-    ['pending', 'Pending transactions', fmt.format],
+    ['height', 'Latest block number', fmt.format],
+    ['pending', 'Transactions waiting to confirm', fmt.format],
   ];
   byId('metrics').replaceChildren(...metrics.map(([id, name, format]) => {
     const value = current?.metrics[id];
@@ -165,10 +168,10 @@ function renderDefenses() {
     const update = items.find(entry => entry.id === item.updateId);
     const row = el('article', undefined, 'defense-row');
     const title = el('div', undefined, 'defense-title');
-    title.append(el('h3', (network === 'overview' ? lenses[item.network].name + ' · ' : '') + item.title), el('span', item.stage, 'stage'));
+    title.append(el('h3', (network === 'overview' ? lenses[item.network].name + ' · ' : '') + defenseName(item)), el('span', item.stage, 'stage'));
     row.append(title, defenseRoadmap(item.stage));
-    const details = el('details', undefined, 'research-row');
-    details.append(el('summary', 'Latest development and next steps'), el('p', source?.summary));
+    const details = el('details', undefined, 'research-row info-disclosure');
+    details.append(el('summary', 'Latest development and next steps'), el('strong', item.title), el('p', source?.summary));
     if (update) details.append(el('p', (update.date ?? '') + ' · ' + update.summary), citation(update));
     else if (source?.date) details.append(el('p', (source.dateLabel ?? 'Source date') + ' · ' + source.date));
     if (item.next) details.append(el('p', 'Next step · ' + item.next));
