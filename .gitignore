@@ -1,0 +1,36 @@
+# Local agent instructions and settings
+AGENTS.md
+.agents/
+.codex/
+
+# Environment files and credentials
+.env
+.env.*
+!.env*.example
+.dev.vars
+.dev.vars.*
+.aws/
+.netrc
+.npmrc.local
+credentials.json
+service-account*.json
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Local files and generated output
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.log
+*.tmp
+node_modules/
+dist/
+build/
+coverage/
+.cache/
+.venv/
+__pycache__/
