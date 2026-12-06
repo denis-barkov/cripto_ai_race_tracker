@@ -1,3 +1,5 @@
+import { publicFormUrl } from '../config/community.mjs';
+import { defenseRoadmap } from './defense-roadmap.mjs';
 import { settings, lenses, questions } from '../config/application.mjs';
 import { evidence, defenses } from '../config/evidence.mjs';
 import { technologyScenarios } from '../config/scenario.mjs';
@@ -49,15 +51,17 @@ function renderEvidence() {
   }));
   const references = new Map([...evidence, ...items].map(item => [item.id, item]));
   const themes = [
-    ['AI', 'ncsc-ai-pq', 'Research context', 'Shows where AI may advance cryptanalysis. The findings do not establish a new result for the tracked signatures.'],
-    ['Quantum computing', 'ibm-roadmap', 'Future assumptions', 'Published hardware targets appear on the future timeline as roadmap events. The targets supply context for growth assumptions.'],
-    ['Blockchain defenses', 'eth-pq-update', 'Protection readiness', 'Tracks the Ethereum Foundation’s direction for post-quantum signatures, separate from deployment and user adoption.'],
+    ['AI', 'ncsc-ai-pq', 'Research context', 'AI-assisted cryptanalysis research'],
+    ['Quantum computing', 'ibm-roadmap', 'Future assumptions', 'Hardware roadmap targets'],
+    ['Blockchain defenses', 'eth-pq-update', 'Protection readiness', 'Ethereum migration planning'],
   ];
   byId('race-intelligence').replaceChildren(...themes.map(([title, id, impact, relevance]) => {
     const item = references.get(id);
     const card = el('article', undefined, 'evidence-theme');
+    const details = el('details', undefined, 'inline-details');
+    details.append(el('summary', 'Details'), el('p', item.summary));
     card.append(el('p', title, 'overline'), el('h3', item.title), el('p', relevance),
-      el('p', impact + ' · ' + (item.date ?? 'Living roadmap')), citation(item));
+      el('p', impact + ' · ' + (item.date ?? 'Living roadmap')), citation(item), details);
     return card;
   }));
   byId('technology-cards').replaceChildren(...Object.values(technologyScenarios).map(tech => {
@@ -111,7 +115,6 @@ function citation(item) {
   return link(item.url, item.organization + ' ↗');
 }
 
-const stages = ['Research', 'Proposal', 'Implementation', 'Testing', 'Activation', 'Adoption'];
 function renderDefenses() {
   const network = byId('network').value;
   byId('defense-network').textContent = lenses[network]?.name ?? 'All tracked networks';
@@ -123,18 +126,9 @@ function renderDefenses() {
     const row = el('article', undefined, 'defense-row');
     const title = el('div', undefined, 'defense-title');
     title.append(el('h3', (network === 'overview' ? lenses[item.network].name + ' · ' : '') + item.title), el('span', item.stage, 'stage'));
-    const road = el('ol', undefined, 'defense-rail');
-    road.setAttribute('aria-label', 'Protection stages');
-    const position = stages.indexOf(item.stage);
-    stages.forEach((stage, index) => {
-      const step = el('li', stage);
-      if (index <= position) step.classList.add('reached');
-      if (index === position) step.setAttribute('aria-current', 'step');
-      road.append(step);
-    });
-    row.append(title, el('p', source?.summary), road);
+    row.append(title, defenseRoadmap(item.stage));
     const details = el('details', undefined, 'research-row');
-    details.append(el('summary', 'Latest development and next steps'));
+    details.append(el('summary', 'Latest development and next steps'), el('p', source?.summary));
     if (update) details.append(el('p', (update.date ?? '') + ' · ' + update.summary), citation(update));
     else if (source?.date) details.append(el('p', (source.dateLabel ?? 'Source date') + ' · ' + source.date));
     if (item.next) details.append(el('p', 'Next step · ' + item.next));
@@ -156,14 +150,16 @@ function renderCommunity() {
   const data = current?.community;
   const isDemo = current?.mode === 'fixture' && Boolean(current.demo);
   const form = byId('form-link');
-  const configured = typeof data?.formUrl === 'string' &&
-    /^https:\/\/(?:forms\.gle\/[\w-]+|docs\.google\.com\/forms\/d\/(?:e\/)?[\w-]+\/viewform\/?)$/.test(data.formUrl);
-  const visible = configured || isDemo;
+  const url = publicFormUrl(data?.formUrl);
+  const visible = Boolean(url) || isDemo || data?.status === 'published';
   byId('community').hidden = byId('community-nav').hidden = !visible;
-  form.hidden = !configured;
+  form.hidden = !url;
   byId('community-demo-tag').hidden = !isDemo;
-  if (configured) form.href = data.formUrl;
+  if (url) form.href = url;
   else form.removeAttribute('href');
+  const freshness = byId('community-freshness');
+  freshness.hidden = !visible || !data?.stale;
+  freshness.textContent = data?.stale ? 'Showing the last available update · ' + formatDate(data.checkedAt) : '';
   if (!visible) {
     trend = [];
     byId('community-trend').hidden = true;

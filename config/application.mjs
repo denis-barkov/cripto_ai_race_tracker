@@ -10,8 +10,8 @@ export const settings = Object.freeze({
 });
 
 export const lenses = {
-  bitcoin: { name: 'Bitcoin', symbol: 'BTC', mechanism: 'Bitcoin transaction signatures', scope: 'ECDSA and Schnorr signatures on secp256k1.', explanation: 'Published circuit estimates and hardware experiments use different workloads. The required reliability, throughput and runtime have yet to be demonstrated together for this lens.' },
-  ethereum: { name: 'Ethereum', symbol: 'ETH', mechanism: 'Ethereum account signatures', scope: 'ECDSA on secp256k1 for externally owned accounts.', explanation: 'This lens covers account signatures. Validator BLS signatures, smart accounts and proof systems require separate models. Comparable hardware evidence is unavailable.' },
+  bitcoin: { name: 'Bitcoin', symbol: 'BTC', icon: '₿', mechanism: 'Bitcoin transaction signatures', scope: 'ECDSA and Schnorr signatures on secp256k1.', explanation: 'Published circuit estimates and hardware experiments use different workloads. The required reliability, throughput and runtime have yet to be demonstrated together for this lens.' },
+  ethereum: { name: 'Ethereum', symbol: 'ETH', icon: '◆', mechanism: 'Ethereum account signatures', scope: 'ECDSA on secp256k1 for externally owned accounts.', explanation: 'This lens covers account signatures. Validator BLS signatures, smart accounts and proof systems require separate models. Comparable hardware evidence is unavailable.' },
 };
 
 export const questions = [

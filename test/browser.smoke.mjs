@@ -233,15 +233,22 @@ test('the observatory works in both themes across viewport sizes', async t => {
             assert.equal(await page.locator('#community-nav').isVisible(), false);
             assert.equal(await chart.isVisible(), false);
             assert.equal(await page.getByText('Simulated data', { exact: true }).isVisible(), false);
-            await page.unroute('**' + path);
             const formUrl = 'https://forms.gle/exampleForm';
-            const configured = { ...live, community: { status: 'suppressed', minimum: 10, formUrl } };
+            await page.unroute('**' + path);
+            const configured = { ...live, community: { status: 'awaiting_results', formUrl } };
             await page.route('**' + path, route => route.fulfill({ json: configured }));
             await page.reload();
             await page.getByRole('heading', { name: 'Community pulse' }).waitFor();
             assert.equal(await page.locator('#community-nav').isVisible(), true);
             assert.equal(await page.locator('#form-link').getAttribute('href'), formUrl);
+            await page.getByText('Waiting for the first survey results.').waitFor();
+            await page.unroute('**' + path);
+            const stale = { ...live, community: { status: 'suppressed', minimum: 10, formUrl,
+              stale: true, checkedAt: '2026-12-05T12:00:00Z' } };
+            await page.route('**' + path, route => route.fulfill({ json: stale }));
+            await page.reload();
             await page.getByText('Waiting for at least 10 valid accounts.').waitFor();
+            await page.getByText('Showing the last available update', { exact: false }).waitFor();
             await page.unroute('**/data/manifest.json');
             await page.unroute('**' + path);
           }

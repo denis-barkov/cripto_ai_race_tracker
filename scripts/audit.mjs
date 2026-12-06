@@ -1,13 +1,13 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { loadEnvironment, googleKeys } from '../runner/environment.mjs';
+import { loadEnvironment, googlePrivateKeys } from '../runner/environment.mjs';
 import { manifestIsValid } from '../config/publication.mjs';
 
 const environment = process.argv[2] ?? 'local';
 const workerRoot = '.cloudflare/output/v1/workers/default';
 const root = join(workerRoot, 'assets');
 const values = await loadEnvironment(environment);
-const privateKeys = [...googleKeys.filter(key => key !== 'GOOGLE_FORM_URL'), 'OPENAI_API_KEY', 'CLOUDFLARE_API_TOKEN'];
+const privateKeys = [...googlePrivateKeys, 'OPENAI_API_KEY', 'CLOUDFLARE_API_TOKEN'];
 const secrets = privateKeys.filter(key => values[key]?.length >= 8).map(key => values[key]);
 const publicPaths = /^(?:index\.html|404\.html|robots\.txt|fonts\/OFL-Inter\.txt|_headers|data\/manifest\.json|data\/releases\/[a-f\d]{24}\.json|assets\/[\w.-]+\.(?:js|css)|assets\/inter-latin-wght-normal-[\w-]+\.woff2)$/;
 const files = (await readdir(root, { recursive: true, withFileTypes: true })).filter(entry => !entry.isDirectory());

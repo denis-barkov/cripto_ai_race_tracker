@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { settings, lenses } from '../config/application.mjs';
 import { evidence, defenses, corrections } from '../config/evidence.mjs';
 import { scheduleAt, manifestIsValid } from '../config/publication.mjs';
+import { publicFormUrl } from '../config/community.mjs';
 import { sources } from '../config/sources.mjs';
 import { collectSources, publicSources } from './sources.mjs';
 import { collectCommunity } from './community.mjs';
 import { reviewEvidence } from './review.mjs';
 import { safeFailure } from './http.mjs';
 import { demoSnapshot } from './demo.mjs';
+import { communitySource } from './environment.mjs';
 
 export const releaseRoot = (environment, mode) => join('.race', environment, mode);
 export const initialManifest = now => ({ schema: 1, mode: 'unpublished', release: null, history: [],
@@ -65,14 +67,28 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
       for (const finding of result.items ?? []) known.set(finding.url, finding);
     }
     const findings = [...known.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 30);
-    let community = { status: 'unconfigured', formUrl: null };
-    if (mode === 'live' && env.GOOGLE_FORM_ID) {
+    const previousRelease = manifest.release ? await readJson(join(releases, manifest.release + '.json'), null) : null;
+    const formUrl = mode === 'live' ? publicFormUrl(env.GOOGLE_FORM_URL) : null;
+    const surveySource = mode === 'live' ? communitySource(env) : null;
+    let community = { status: formUrl ? 'awaiting_results' : 'unconfigured', formUrl };
+    let surveyCache;
+    if (surveySource) {
+      const sourceKey = createHash('sha256').update(JSON.stringify({ ...surveySource, formUrl })).digest('hex');
+      if (previousState.survey?.sourceKey === sourceKey) surveyCache = previousState.survey;
+      const priorSurvey = previousRelease?.community;
+      if (!previousState.survey && !surveySource.sheetId && formUrl && priorSurvey?.formUrl === formUrl && priorSurvey.status === 'published') {
+        const { formUrl: priorUrl, checkedAt, stale, ...results } = priorSurvey;
+        surveyCache = { sourceKey, results, checkedAt: checkedAt ?? previousRelease.publishedAt };
+      }
       try {
-        community = { ...await collectCommunity(env, now, fetcher), formUrl: env.GOOGLE_FORM_URL };
+        const results = await collectCommunity(env, now, fetcher, surveySource);
+        surveyCache = { sourceKey, results, checkedAt: now.toISOString() };
+        community = { ...results, formUrl, checkedAt: surveyCache.checkedAt };
       } catch (error) {
         const reason = /^google_[a-z_]+$|^missing_google_token$/.test(error.message) ? error.message : safeFailure(error);
         console.warn(JSON.stringify({ event: 'community_collection_failed', severity: 'warn', reason }));
-        community = { status: 'unavailable', formUrl: env.GOOGLE_FORM_URL };
+        community = surveyCache ? { ...surveyCache.results, checkedAt: surveyCache.checkedAt, stale: true, formUrl }
+          : { status: 'unavailable', formUrl };
       }
     }
     let review = previousState.review;
@@ -89,7 +105,6 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
         }
       }
     }
-    const previousRelease = manifest.release ? await readJson(join(releases, manifest.release + '.json'), null) : null;
     const comparison = Object.fromEntries(Object.keys(lenses).map(network => [network, {
       status: 'Insufficient evidence', measured: null, threshold: null, forecast: 'Not estimable',
     }]));
@@ -120,7 +135,8 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
       current.community = sampleCommunity;
     }
     // Same slot and same readings preserve the existing release. Request timestamps are health metadata.
-    const semantic = ({ publishedAt, ...value }) => JSON.stringify({ ...value, counts: { ...value.counts, newFindings: 0 },
+    const semantic = ({ publishedAt, ...value }) => JSON.stringify({ ...value,
+      community: { ...value.community, checkedAt: null }, counts: { ...value.counts, newFindings: 0 },
       sources: value.sources.map(({ checkedAt, lastSuccess, status, lastPublication, ...source }) => ({ ...source,
         status: status === 'unchanged' ? 'ok' : status,
         lastPublication: ['height', 'pending'].includes(source.type) ? null : lastPublication,
@@ -128,7 +144,7 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
       metrics: Object.fromEntries(Object.entries(value.metrics).map(([id, metric]) =>
         [id, metric && id !== 'price' ? { ...metric, observedAt: null } : metric])),
     });
-    await atomicWrite(join(privateDirectory, 'state.json'), JSON.stringify({ sources: results, review, aiAttemptDay: previousState.aiAttemptDay }));
+    await atomicWrite(join(privateDirectory, 'state.json'), JSON.stringify({ sources: results, survey: surveyCache, review, aiAttemptDay: previousState.aiAttemptDay }));
     if (previousRelease && semantic(previousRelease) === semantic(current)) return { manifest, changed: false };
     current.publishedAt = time().toISOString();
     const id = createHash('sha256').update(JSON.stringify(current)).digest('hex').slice(0, 24);

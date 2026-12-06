@@ -6,7 +6,7 @@ The Crypto Race tracks how advances in AI and quantum computing are changing the
 
 Follow verified findings and historical trends, explore future projections, test your assumptions in an interactive simulator, and see what the community expects. Each view shows the evidence behind it and where the data is still missing.
 
-## Local beta · 0.2.1v
+## Local beta · 0.3.0v
 
 The browser UI uses standard HTML, CSS, JavaScript and Canvas. Inter is served locally with its [font license](site/static/fonts/OFL-Inter.txt). Vite builds the static files, and Cloudflare Workers Static Assets serves them without a request handler. A separate private Node.js runner handles collection and publication.
 
@@ -22,7 +22,7 @@ Open `http://127.0.0.1:4173`. `make demo` builds a local release with a year of 
 
 With the preview running, `make test-browser` saves the latest passing Chrome screenshots to the Git-ignored `.local/screenshots/` folder. The set covers the desktop and mobile dashboard in both themes, active scenario controls, and the defenses and community panels. Run `RACE_SCREENSHOTS=0 make test-browser` to skip capture.
 
-Only `local` and `prod` environments exist. Setup copies missing `.env`, `.env.local`, and `.env.prod` files without overwriting them. The runner reads `.env` first and then the selected layer. Ambient variables do not override project settings. Leave the Google credentials blank to run the public-data site with Community Pulse hidden. To enable the survey later, add the shared Google credentials to the ignored root `.env` and refresh the snapshot. OpenAI credentials are optional. Put the Cloudflare account and deployment token in the production-only layer. See the [operations guide](doc/operations.md) for exact credential setup and the Cloudflare publishing workflow.
+Only `local` and `prod` environments exist. Setup copies missing `.env`, `.env.local`, and `.env.prod` files without overwriting them. The runner reads `.env` first and then the selected layer. Ambient variables do not override project settings. Community is optional. A public Google Form link enables participation by itself. Add private credentials later to collect results from the linked sheet or Forms API. Community stays hidden when neither a link nor results are available. OpenAI credentials are optional. Put the Cloudflare account and deployment token in the production-only layer. See the [operations guide](doc/operations.md) for exact credential setup and the Cloudflare publishing workflow.
 
 The beta starts with curated Bitcoin and Ethereum milestones, three live Bitcoin context metrics, 23 monitored endpoints, a hypothetical simulator, archived release downloads, and Google Forms aggregation once configured. The observed quantitative chart remains unavailable pending matched workloads and technical review. Expanding to the launch source target, reviewing redistribution terms and validating the public survey remain launch work.
 

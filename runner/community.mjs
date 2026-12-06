@@ -20,7 +20,7 @@ function requiredQuestions(form) {
   });
 }
 
-export async function collectCommunity(env, now, fetcher = fetch) {
+export async function collectCommunity(env, now, fetcher = fetch, source = { formId: env.GOOGLE_FORM_ID }) {
   const response = await request('https://oauth2.googleapis.com/token', {
     method: 'POST', fetcher, body: new URLSearchParams({
       grant_type: 'refresh_token', client_id: env.GOOGLE_CLIENT_ID,
@@ -30,10 +30,24 @@ export async function collectCommunity(env, now, fetcher = fetch) {
   const token = JSON.parse(response.text).access_token;
   if (typeof token !== 'string' || !token) throw new Error('missing_google_token');
   const headers = { Authorization: 'Bearer ' + token };
-  const base = 'https://forms.googleapis.com/v1/forms/' + env.GOOGLE_FORM_ID;
+  const base = 'https://forms.googleapis.com/v1/forms/' + source.formId;
   const form = JSON.parse((await request(base, { headers, fetcher })).text);
   const ids = requiredQuestions(form);
-  const from = new Date(now.getTime() - settings.community.readDays * dayMs).toISOString();
+  const since = now.getTime() - settings.community.readDays * dayMs;
+  const key = Buffer.from(env.COMMUNITY_HASH_KEY, 'hex');
+  const toRecord = (email, time, votes) => {
+    if (typeof email !== 'string' || !email.includes('@') || !Number.isFinite(time.getTime()) || time > now || time < since) return null;
+    const account = createHmac('sha256', key).update(email.trim().toLowerCase()).digest('hex');
+    return { account, time, votes };
+  };
+  const records = source.sheetId
+    ? await sheetRecords(source, form, { headers, fetcher }, toRecord)
+    : await formRecords(base, ids, { headers, fetcher }, since, toRecord);
+  return aggregateCommunity(records, now);
+}
+
+async function formRecords(base, ids, options, since, toRecord) {
+  const from = new Date(since).toISOString();
   const records = [];
   const pages = new Set();
   const responseIds = new Set();
@@ -45,25 +59,52 @@ export async function collectCommunity(env, now, fetcher = fetch) {
       pages.add(page);
       query.set('pageToken', page);
     }
-    const payload = JSON.parse((await request(base + '/responses?' + query, { headers, fetcher })).text);
+    const payload = JSON.parse((await request(base + '/responses?' + query, options)).text);
     if (payload.responses !== undefined && !Array.isArray(payload.responses) ||
         payload.nextPageToken !== undefined && typeof payload.nextPageToken !== 'string') throw new Error('google_response_schema');
     for (const entry of payload.responses ?? []) {
       if (typeof entry.responseId !== 'string' || responseIds.has(entry.responseId) || typeof entry.respondentEmail !== 'string') continue;
       responseIds.add(entry.responseId);
-      const email = entry.respondentEmail.trim().toLowerCase();
       const time = new Date(entry.lastSubmittedTime ?? entry.createTime);
-      if (!email.includes('@') || !Number.isFinite(time.getTime()) || time > now || time.toISOString() < from) continue;
-      const account = createHmac('sha256', Buffer.from(env.COMMUNITY_HASH_KEY, 'hex')).update(email).digest('hex');
       const votes = ids.map(id => {
         const answers = entry.answers?.[id]?.textAnswers?.answers;
         return answers?.length === 1 ? answers[0].value : null;
       });
-      records.push({ account, time, votes });
+      const record = toRecord(entry.respondentEmail, time, votes);
+      if (record) records.push(record);
     }
     page = payload.nextPageToken;
   } while (page);
-  return aggregateCommunity(records, now);
+  return records;
+}
+
+async function sheetRecords(source, form, options, toRecord) {
+  if (form.linkedSheetId !== source.sheetId) throw new Error('google_sheet_not_linked');
+  const base = 'https://sheets.googleapis.com/v4/spreadsheets/' + source.sheetId;
+  const fields = new URLSearchParams({ fields: 'properties(timeZone),sheets(properties(title,gridProperties(rowCount)))' });
+  const metadata = JSON.parse((await request(base + '?' + fields, options)).text);
+  if (!['UTC', 'Etc/UTC', 'GMT', 'Etc/GMT'].includes(metadata.properties?.timeZone)) throw new Error('google_sheet_utc_required');
+
+  const maxRows = settings.community.maxPages * 200;
+  const rowCount = metadata.sheets?.find(sheet => sheet.properties?.title === source.tab)?.properties.gridProperties?.rowCount;
+  if (!Number.isSafeInteger(rowCount) || rowCount < 1) throw new Error('google_sheet_tab_missing');
+  const range = "'" + source.tab.replaceAll("'", "''") + "'!A1:E" + Math.min(rowCount, maxRows + 2);
+  const query = '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=SERIAL_NUMBER';
+  const payload = JSON.parse((await request(base + '/values/' + encodeURIComponent(range) + query, options)).text);
+  if (!Array.isArray(payload.values) || payload.values.length > maxRows + 1) throw new Error('google_sheet_row_limit');
+  const [header, ...rows] = payload.values;
+  const columns = ['Timestamp', 'Email Address', ...questions.map(question => question.title)];
+  if (!Array.isArray(header) || columns.some(label => header.filter(value => value === label).length !== 1)) {
+    throw new Error('google_sheet_schema_mismatch');
+  }
+  const [timestamp, email, ...choices] = columns.map(label => header.indexOf(label));
+  const epoch = Date.UTC(1899, 11, 30);
+  return rows.flatMap(row => {
+    if (!Array.isArray(row) || typeof row[timestamp] !== 'number') return [];
+    const time = new Date(epoch + Math.round(row[timestamp] * dayMs));
+    const record = toRecord(row[email], time, choices.map(index => row[index]));
+    return record ? [record] : [];
+  });
 }
 
 export function aggregateCommunity(records, now) {

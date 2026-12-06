@@ -1,3 +1,4 @@
+import { defenseRoadmap } from './defense-roadmap.mjs';
 import { lenses } from '../config/application.mjs';
 import { defenses, evidence } from '../config/evidence.mjs';
 import { calendarDate, calendarYear, defensePlans, horizons, improvementPeriod, scenarioDefaults,
@@ -121,18 +122,33 @@ function inspect(index) {
 
 function overview() {
   const container = byId('network-overview');
-  const demo = release?.mode === 'fixture';
   const comparison = el('div', undefined, 'overview-lenses');
+  const sources = release?.evidence ?? evidence;
   for (const [id, lens] of Object.entries(lenses)) {
     const row = el('article');
-    row.append(el('h4', lens.name), el('strong', lens.mechanism), el('p', lens.scope), el('p', lens.explanation));
-    const status = release?.comparison[id]?.status ?? 'Insufficient evidence';
-    row.append(el('span', status, 'tag'));
+    const heading = el('header', undefined, 'overview-heading');
+    const coin = el('span', lens.icon, 'coin');
+    coin.setAttribute('aria-hidden', 'true');
+    coin.dataset.network = id;
+    const title = el('div');
+    title.append(el('h4', lens.name), el('p', lens.mechanism));
+    heading.append(coin, title, el('span', release?.comparison[id]?.status ?? 'Insufficient evidence', 'tag'));
+    row.append(heading);
     const roadmap = (release?.defenses ?? defenses).filter(item => item.network === id);
-    const steps = el('ul');
-    for (const item of roadmap) steps.append(el('li', item.title + ' · ' + item.stage));
-    row.append(steps);
-    const ref = evidence.find(item => item.id === (id === 'bitcoin' ? 'bip-360' : 'eth-pq-security'));
+    const milestones = el('div', undefined, 'overview-stages');
+    for (const item of roadmap) {
+      const milestone = el('div');
+      const label = el('p');
+      label.append(el('strong', item.title), el('span', item.stage, 'stage'));
+      milestone.append(label, defenseRoadmap(item.stage));
+      milestones.append(milestone);
+    }
+    const details = el('details', undefined, 'inline-details');
+    details.append(el('summary', 'Scope and sources'), el('p', lens.scope), el('p', lens.explanation));
+    for (const item of roadmap) {
+      const source = sources.find(entry => entry.id === item.evidenceId);
+      if (source) details.append(link(source.url, source.title + ' ↗'));
+    }
     const explore = el('button', 'Explore ' + lens.name, 'button-link');
     explore.type = 'button';
     explore.addEventListener('click', () => {
@@ -141,15 +157,10 @@ function overview() {
       setView('future');
       future.focus();
     });
-    row.append(link(ref.url, id === 'bitcoin' ? 'Bitcoin protection proposal ↗' : 'Ethereum security roadmap ↗'), explore);
+    row.append(milestones, details, explore);
     comparison.append(row);
   }
-  container.replaceChildren(el('h3', 'Security across blockchains'),
-    el('p', 'Bitcoin and Ethereum share elliptic-curve dependencies for the signatures shown here. Their deployments, account exposure and migration paths differ.'),
-    link(evidence.find(item => item.id === 'secp256k1-estimate').url, 'Research on the shared signature dependency ↗'),
-    comparison,
-    el('p', demo ? 'This overview describes published evidence. The separate network views include labeled demo charts.' :
-      'The comparison covers these two signature mechanisms. Validator and consensus security require separate evidence.', 'muted'));
+  container.replaceChildren(el('h3', 'Security across blockchains'), comparison);
 }
 
 function forecastEvents(scenario, rollout, crossing, isQuantum, references) {
@@ -207,7 +218,11 @@ function render() {
     milestones: visits.map(mark => past[mark.index]), tooltip: inspected != null };
   geometry = null;
 
+  byId('race-body').classList.toggle('overview-mode', overviewActive);
   byId('network-overview').hidden = !overviewActive;
+  byId('explore').hidden = overviewActive;
+  byId('compact-verdict').hidden = overviewActive;
+  byId('future-settings').hidden = historical;
   byId('signature-chart').hidden = overviewActive;
   byId('chart-mode').hidden = overviewActive;
   byId('technologies').hidden = overviewActive;
@@ -234,7 +249,7 @@ function render() {
     : tech.quantum ? 'Hypothetical projection · illustrative units · log scale' : 'Qualitative assessment · no shared resource scale';
   byId('resource-title').textContent = !historical && !tech.quantum ? 'What the evidence supports' : 'Signature resource gap';
   byId('mechanism').textContent = lenses[id]?.mechanism ?? Object.values(lenses).map(lens => lens.name).join(' and ');
-  byId('coin').textContent = id === 'bitcoin' ? '₿' : id === 'ethereum' ? '◆' : '◎';
+  byId('coin').textContent = lenses[id]?.icon ?? '◎';
   byId('coin').dataset.network = id;
 
   const latest = allSamples.at(-1);
@@ -251,7 +266,7 @@ function render() {
   byId('technology-summary').replaceChildren(tech.comparison + ' ', link(scenarioSource.url, scenarioSource.organization + ' ↗'));
   byId('quantum-controls').hidden = byId('advanced').hidden = !tech.quantum;
   byId('activation-control').hidden = byId('migration-control').hidden = scenario.activation === null;
-  byId('ai-hint').textContent = 'Illustrative efficiency gain after ' + improvementPeriod + ' years.';
+  byId('ai-hint').textContent = 'The efficiency factor is the modeled reduction in attack resources after ' + improvementPeriod + ' years.';
 
   const outcome = !tech.quantum ? 'No modeled date' : !model ? 'Check assumptions' :
     hasCrossing ? yearLabel(model.crossing) + ' · about ' + years(model.crossing) : 'Beyond ' + yearLabel(scenario.horizon);

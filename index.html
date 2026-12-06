@@ -48,7 +48,7 @@
         <div class="technology-options" id="preset-group" role="group" aria-label="Technology scenario"></div>
       </div>
       <div class="compact-verdict" id="compact-verdict" aria-hidden="true"><span id="compact-assessment"></span><canvas id="compact-chart" hidden></canvas><strong id="compact-outcome"></strong></div>
-      <div class="race-body">
+      <div class="race-body" id="race-body">
         <div class="chart-column">
           <div id="network-overview" class="network-overview" hidden></div>
           <div id="signature-chart">
@@ -76,26 +76,30 @@
         <aside class="workspace" id="explore" aria-labelledby="explore-title">
           <div class="assessment">
             <p class="overline" id="verdict-kicker">Public evidence</p><h3 id="verdict-title">Insufficient evidence</h3>
-            <p id="explanation"></p><p id="evidence-date" class="muted"></p>
+            <p id="evidence-date" class="muted"></p>
+            <details class="inline-details"><summary>Assessment details</summary><p id="explanation"></p></details>
           </div>
           <div id="scenario-tools">
-            <div class="workspace-heading"><div><p class="overline">Future outlook</p><h2 id="explore-title">Explore the race</h2></div></div>
-            <p id="technology-summary" class="technology-summary"></p>
-            <div class="scenario-selects">
+            <h2 id="explore-title" class="visually-hidden">Scenario settings</h2>
+            <div id="future-settings">
+              <div class="scenario-selects">
               <label for="defense-plan">Defense plan <select id="defense-plan"></select></label>
               <label for="quick-horizon">Forecast horizon <select id="quick-horizon"></select></label>
+              </div>
+              <details class="inline-details"><summary>Scenario assumptions</summary><p id="technology-summary" class="technology-summary"></p></details>
             </div>
             <details class="disclosure custom-settings" id="custom-scenario">
               <summary>Simulate your own scenario</summary>
               <div class="inline-controls" id="scenario-controls">
                 <div id="quantum-controls">
-                  <div class="sim-control quantum"><label for="quick-growth">How quickly does reliable quantum computing improve? <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="60" step="1"></div>
-                  <div class="sim-control ai"><label for="quick-reduction">How much more efficient could attack algorithms become? <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25" aria-describedby="ai-hint"><small id="ai-hint"></small></div>
+                  <div class="sim-control quantum"><label for="quick-growth">Quantum growth <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="60" step="1"></div>
+                  <div class="sim-control ai"><label for="quick-reduction">Algorithm efficiency <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25" aria-describedby="ai-hint"></div>
                 </div>
-                <div class="sim-control defense" id="activation-control"><label for="quick-activation">When does effective protection arrive? <output id="activation-output" for="quick-activation"></output></label><input id="quick-activation" type="range" min="0" max="25" step=".5"></div>
-                <div class="sim-control defense" id="migration-control"><label for="quick-migration">How long does user migration take? <output id="migration-output" for="quick-migration"></output></label><input id="quick-migration" type="range" min="1" max="20" step=".5"></div>
+                <div class="sim-control defense" id="activation-control"><label for="quick-activation">Protection starts <output id="activation-output" for="quick-activation"></output></label><input id="quick-activation" type="range" min="0" max="25" step=".5"></div>
+                <div class="sim-control defense" id="migration-control"><label for="quick-migration">Time to migrate <output id="migration-output" for="quick-migration"></output></label><input id="quick-migration" type="range" min="1" max="20" step=".5"></div>
                 <details class="disclosure advanced" id="advanced">
                   <summary>Advanced assumptions</summary>
+                  <p id="ai-hint"></p>
                   <div class="numeric-controls">
                     <label for="quick-initial">Starting capability</label><input id="quick-initial" type="number" min="1" max="10000" step="1" required>
                     <label for="quick-requirement">Starting attack requirement</label><input id="quick-requirement" type="number" min="1" max="10000" step="1" required>
@@ -107,7 +111,7 @@
           </div>
           <div class="outcome" id="scenario-result" hidden>
             <p class="overline" id="outcome-label">Modeled crossover</p><strong id="quick-result"></strong>
-            <p id="scenario-explanation"></p>
+            <details class="inline-details"><summary>How to read this result</summary><p id="scenario-explanation"></p></details>
             <div class="adoption"><label for="adoption-meter" id="adoption-label">Scenario migration</label><strong id="adoption-value"></strong><meter id="adoption-meter" min="0" max="100" value="0"></meter></div>
             <canvas id="adoption-chart" role="img" aria-label="Hypothetical migration from start to horizon" aria-describedby="adoption-label adoption-value" hidden></canvas>
           </div>
@@ -132,6 +136,7 @@
           <label for="community-day" class="visually-hidden">Community day</label><select id="community-day" hidden></select>
         </div>
         <div id="community-results"></div>
+        <p id="community-freshness" class="muted" hidden></p>
         <figure id="community-trend" hidden>
           <figcaption>Outlook over time</figcaption>
           <canvas id="community-canvas" role="img" aria-describedby="community-trend-text" aria-label="Daily opinion shares"></canvas>

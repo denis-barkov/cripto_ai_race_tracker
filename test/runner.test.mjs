@@ -7,7 +7,8 @@ import { questions } from '../config/application.mjs';
 import { scheduleAt } from '../config/publication.mjs';
 import { calendarDate, calendarTicks, defensePlans, scenarioDefaults, simulate, simulateMigration, technologyScenarios } from '../config/scenario.mjs';
 import { aggregateCommunity, collectCommunity } from '../runner/community.mjs';
-import { googleFormUrl, loadEnvironment } from '../runner/environment.mjs';
+import { googleFormUrl, publicFormUrl } from '../config/community.mjs';
+import { communitySource, loadEnvironment } from '../runner/environment.mjs';
 import { publish } from '../runner/publication.mjs';
 import { reviewEvidence } from '../runner/review.mjs';
 import { parseFeed, parseMetric } from '../runner/sources.mjs';
@@ -204,4 +205,74 @@ test('correction entries append without rewriting the original snapshot', async 
   assert.deepEqual((await release(original.manifest)).corrections, []);
   assert.deepEqual((await release(updated.manifest)).corrections, [entry]);
   await assert.rejects(publish({ ...options, correctionEntries: [{ ...entry, previous: 'Replacement' }] }), /correction_already_published/);
+});
+
+test('optional survey configuration activates the public URL independently of private access', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'crypto-race-optional-google-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, '.env'), 'GOOGLE_FORM_URL=https://forms.gle/LaunchTest\nGOOGLE_CLIENT_ID=unfinished\n');
+  const env = await loadEnvironment('prod', root);
+  assert.equal(publicFormUrl(env.GOOGLE_FORM_URL), 'https://forms.gle/LaunchTest');
+  assert.equal(publicFormUrl('https://example.test/evil'), null);
+  assert.equal(communitySource(env), null);
+  const result = await publish({
+    root, mode: 'live', env, correctionEntries: [],
+    registry: [{ id: 'height', type: 'height', endpoint: 'https://example.test/height', enabled: true }],
+    fetcher: async url => { assert.equal(url, 'https://example.test/height'); return Response.json(900000); },
+  });
+  const release = JSON.parse(await readFile(join(root, 'data', 'releases', result.manifest.release + '.json'), 'utf8'));
+  assert.deepEqual(release.community, { status: 'awaiting_results', formUrl: 'https://forms.gle/LaunchTest' });
+});
+
+test('linked Sheets results are aggregated privately and remain dated when the source fails', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'crypto-race-sheet-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const env = {
+    GOOGLE_CLIENT_ID: 'client-sentinel', GOOGLE_CLIENT_SECRET: 'secret-sentinel',
+    GOOGLE_REFRESH_TOKEN: 'refresh-sentinel', GOOGLE_FORM_ID: 'linked-form', COMMUNITY_HASH_KEY: '12'.repeat(32),
+    GOOGLE_SHEETS_ID: 'linked-sheet', GOOGLE_SHEETS_TAB: "Auditor's responses",
+  };
+  assert.equal(communitySource({ ...env, GOOGLE_SHEETS_TAB: '' }), null);
+  const form = {
+    linkedSheetId: 'linked-sheet', settings: { emailCollectionType: 'VERIFIED' },
+    items: questions.map(({ title, options }, index) => ({
+      title, questionItem: { question: { questionId: String(index), required: true,
+        choiceQuestion: { type: 'RADIO', options: options.map(value => ({ value })) } } },
+    })),
+  };
+  const options = {
+    root, mode: 'live', env, now, correctionEntries: [],
+    registry: [{ id: 'height', type: 'height', endpoint: 'https://example.test/height', enabled: true }],
+  };
+  let fail = false;
+  const fetcher = async endpoint => {
+    if (endpoint.startsWith('https://example.test')) return Response.json(900000);
+    if (endpoint.startsWith('https://oauth2.googleapis.com/')) return Response.json({ access_token: 'private-token-sentinel' });
+    if (endpoint.startsWith('https://forms.googleapis.com/')) return Response.json(form);
+    const url = new URL(endpoint);
+    assert.equal(url.hostname, 'sheets.googleapis.com');
+    if (fail) return new Response('', { status: 403 });
+    if (url.searchParams.has('fields')) return Response.json({ properties: { timeZone: 'Etc/UTC' },
+      sheets: [{ properties: { title: env.GOOGLE_SHEETS_TAB, gridProperties: { rowCount: 1000 } } }] });
+    assert.match(decodeURIComponent(url.pathname), /'Auditor''s responses'!A1:E1000$/);
+    assert.equal(url.searchParams.get('dateTimeRenderOption'), 'SERIAL_NUMBER');
+    const stamp = (Date.parse('2026-12-05T03:00:00Z') - Date.UTC(1899, 11, 30)) / 86_400_000;
+    return Response.json({ values: [['Timestamp', 'Email Address', ...questions.map(question => question.title)],
+      ...Array.from({ length: 10 }, (_, index) => [stamp, 'test' + index + '@example.test', ...questions.map(question => question.options[0])])] });
+  };
+  const run = async (now, overrides) => {
+    const result = await publish({ ...options, now, time: () => now, fetcher, ...overrides });
+    return JSON.parse(await readFile(join(root, 'data', 'releases', result.manifest.release + '.json'), 'utf8')).community;
+  };
+  const fresh = await run(now);
+  assert.equal(fresh.accounts, 10);
+  assert.equal(fresh.day, '2026-12-05');
+  assert.equal(fresh.formUrl, null);
+  assert.equal(fresh.checkedAt, now.toISOString());
+  fail = true;
+  const stale = await run(new Date('2026-12-06T03:00:00Z'));
+  assert.deepEqual(stale, { ...fresh, stale: true });
+  const changedSource = await run(new Date('2026-12-06T04:00:00Z'), { env: { ...env, GOOGLE_SHEETS_ID: 'other-sheet' } });
+  assert.deepEqual(changedSource, { status: 'unavailable', formUrl: null });
+  assert.doesNotMatch(JSON.stringify(stale), /example\.test|private-token|linked-sheet|secret-sentinel/);
 });

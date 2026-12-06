@@ -20,7 +20,8 @@
   --glow: #14253d;
   --text: "Inter Variable", system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  --radius: .75rem;
+  --radius: .9rem;
+  --control-radius: .62rem;
   --width: 77rem;
   --speed: 180ms;
 }
