@@ -238,3 +238,23 @@ details[open] > :not(summary) { animation: reveal-detail var(--speed) ease-out; 
 @media (max-width: 24rem) {
   .overview-lenses, .technology-cards { grid-template-columns: 1fr; }
 }
+
+.latest { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.latest h2, .personal h2 { margin: 0; font-size: 1.1rem; }
+.latest ul { margin: .45rem 0 0; padding-inline-start: 1.2rem; }
+.latest li + li { margin-block-start: .3rem; }
+.published-resources { display: grid; gap: .65rem; padding: 1rem; border: 1px solid currentColor; border-radius: 1rem; }
+.published-resources p { margin: 0; }
+.resource-bar { display: grid; gap: .25rem; }
+.resource-bar meter { inline-size: 100%; }
+#calculation-sources { display: flex; flex-wrap: wrap; gap: .75rem; }
+.personal { padding-block: 1rem; }
+.personal-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.personal-links:has(> :not([hidden])) { margin-block: 1rem; }
+.footer { flex-wrap: wrap; gap: .75rem; }
+#classical-result { display: grid; gap: .5rem; }
+#share-dialog { color: inherit; background: var(--surface); border: 1px solid currentColor; border-radius: 1rem; padding: 1.25rem; width: min(36rem, 92vw); }
+#share-dialog::backdrop { background: #090b10b9; }
+#share-dialog img { width: 100%; border-radius: .65rem; }
+#share-dialog textarea { width: 100%; font: inherit; }
+.share-actions { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; padding-block: .4rem; }

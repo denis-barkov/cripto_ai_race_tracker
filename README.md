@@ -1,30 +1,28 @@
-# The Crypto Race — AI vs Blockchain — Live Monitor
+# AI vs Blockchain — Live Monitor
 
 **Can blockchains evolve fast enough to withstand emerging cryptographic threats?**
 
-The Crypto Race tracks how advances in AI and quantum computing are changing the outlook for blockchain security. Bitcoin leads the coverage, with Ethereum and other networks included as comparable evidence becomes available.
+The Crypto Race follows AI, quantum computing, and blockchain security, with Bitcoin as the flagship and Ethereum as a second lens. Compare published research, follow developments in post-quantum protection, and change the assumptions in the interactive simulator. The observatory separates demonstrated results, published estimates, and hypothetical scenarios.
 
-Follow verified findings and historical trends, explore future projections, test your assumptions in an interactive simulator, and see what the community expects. Each view shows the evidence behind it and where the data is still missing.
+![The Crypto Race, showing the Bitcoin security assessment and published resource estimates](doc/observatory.png)
 
-## Local beta · 0.3.0v
+An independent educational project by **Denis Barkov**. For corrections, ideas, or collaboration, use the creator’s contact link on the site when available. The site does not provide investment recommendations. [Scientific methodology](doc/methodology.md) · [MIT license](LICENSE) · [Inter font license](site/static/fonts/OFL-Inter.txt)
 
-The browser UI uses standard HTML, CSS, JavaScript and Canvas. Inter is served locally with its [font license](site/static/fonts/OFL-Inter.txt). Vite builds the static files, and Cloudflare Workers Static Assets serves them without a request handler. A separate private Node.js runner handles collection and publication.
+## Run locally · 0.4.0v
 
-Use Node.js 24.22 or another release supported by the pinned Cloudflare CLI (`^22.23.0`, `^24.22.0`, or `^26.12.0`) and npm.
+Use Node.js 24.22 or another version supported by the pinned Cloudflare CLI (`^22.23.0`, `^24.22.0`, or `^26.12.0`). The browser application uses Vite, standard HTML, CSS, JavaScript, and Canvas. The same audited static files are served through the Cloudflare runtime locally and prepared for Cloudflare Pages Direct Upload. A private Node.js runner handles all collection, OpenAI calls, and release creation.
 
 ```sh
 make setup
-make demo
+make cron
 make preview
 ```
 
-Open `http://127.0.0.1:4173`. `make demo` builds a local release with a year of simulated Bitcoin and Ethereum resource readings, chart milestones, and a week of sample community votes. Switch between Bitcoin, Ethereum, and the blockchain overview. Choose a technology scenario and defense plan, then open **Simulate your own scenario** for custom settings. The future timeline uses calendar years and labels hardware roadmap targets, modeled resource crossovers, and hypothetical protection events separately. `make cron` fetches public sources and switches the local bundle back to live data. Demo releases stay in a separate local directory and are excluded from production builds. Restart `make preview` after rebuilding to load new assets. Use `make check`, `make test` and `make test-browser` for verification. The browser checks use installed Chrome by default.
+Open `http://127.0.0.1:4173`. Restart the preview after rebuilding. `make demo` switches the local bundle to synthetic history and survey results. A production build only accepts live releases. `make check`, `make test`, and `make test-browser` verify the build, calculation and publishing behavior, and Chrome journeys respectively. Chrome screenshots are saved to Git-ignored `.local/screenshots/`. Use `RACE_SCREENSHOTS=0` to skip capture.
 
-With the preview running, `make test-browser` saves the latest passing Chrome screenshots to the Git-ignored `.local/screenshots/` folder. The set covers the desktop and mobile dashboard in both themes, active scenario controls, and the defenses and community panels. Run `RACE_SCREENSHOTS=0 make test-browser` to skip capture.
+Only `local` and `prod` exist. The runner loads ignored `.env` and then the selected `.env.<environment>`. `make setup` creates missing files from tracked examples without overwriting existing files. Public links are optional. OpenAI, Google, and Cloudflare credentials stay private. The feed monitor and reviewed launch model work without Google or OpenAI. Source-backed automated extraction requires `OPENAI_API_KEY`. See the [operations guide](doc/operations.md) for prices, configuration, scheduler, and deployment commands.
 
-Only `local` and `prod` environments exist. Setup copies missing `.env`, `.env.local`, and `.env.prod` files without overwriting them. The runner reads `.env` first and then the selected layer. Ambient variables do not override project settings. Community is optional. A public Google Form link enables participation by itself. Add private credentials later to collect results from the linked sheet or Forms API. Community stays hidden when neither a link nor results are available. OpenAI credentials are optional. Put the Cloudflare account and deployment token in the production-only layer. See the [operations guide](doc/operations.md) for exact credential setup and the Cloudflare publishing workflow.
-
-The beta starts with curated Bitcoin and Ethereum milestones, three live Bitcoin context metrics, 23 monitored endpoints, a hypothetical simulator, archived release downloads, and Google Forms aggregation once configured. The observed quantitative chart remains unavailable pending matched workloads and technical review. Expanding to the launch source target, reviewing redistribution terms and validating the public survey remain launch work.
+The monitor checks 20 public feeds and three Mempool.space endpoints. The published Bitcoin context metrics are USD price, block height, and pending transactions. Scientific chart defaults use reviewed circuit estimates and IBM roadmap targets. Compatible demonstrated hardware data and measured migration rates remain unavailable. Source-backed Luna extracts appear separately from reviewed observations and model parameters. The default schedule is 00:00 and 12:00 UTC.
 
 ## Read first
 
@@ -39,7 +37,7 @@ The public website is a responsive **static frontend only**. It contains the cur
 
 All ordinary interactions (tabs, charts, filters, theme, countdown and simulator) execute locally in the browser. They do not submit data to our system. **Google Forms is the sole public input channel** for opinions, feedback and research links. Do not add custom contact forms, comment systems, audio uploads or hidden submission endpoints. A modern invitation links to the actual Google Form; its native styling is outside our control.
 
-A private scheduled runner is the only project-controlled processing layer. It retrieves public sources and private survey responses, validates data, calculates indicators, optionally uses AI to interpret evidence, and publishes a new static release. Default cadence: every 12 hours UTC, configurable later. The runner has no visitor-facing endpoint.
+A private scheduled runner is the only project-controlled processing layer. It retrieves public sources and private survey responses, validates data, calculates indicators, can use AI to extract source-backed evidence, and publishes a new static release. Default cadence: every 12 hours UTC, configurable through `UPDATE_CADENCE_HOURS`. The runner has no visitor-facing endpoint.
 
 ## Public versus private data
 
@@ -54,7 +52,7 @@ Public does not mean unlicensed: publish normalized facts, permitted excerpts an
 
 ## User experience
 
-The Race and Explore share one chart workspace. Observed history opens with detailed controls collapsed. Classical and AI-only scenarios provide qualitative assessments because there is no comparable attack date. The quantum scenarios model illustrative resource trajectories. Their rates are assumptions, and published roadmap targets are annotated separately. The defense plan controls a separate migration trajectory. The blockchain overview compares individual mechanisms and protection stages. All calculations run in the browser. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The countdown displays the next scheduled update, with the last successful publication in its details.
+The Race and Explore share one chart workspace. Observed history opens with detailed controls collapsed and shows separately labeled published resource estimates while compatible measured history is unavailable. Classical scenarios can estimate computational duration from a hypothetical useful operations rate. AI without quantum stays qualitative. Quantum scenarios use published inputs with explicitly hypothetical growth and reduction assumptions. The defense plan controls a separate migration trajectory. The blockchain overview compares individual mechanisms and protection stages. All calculations run in the browser. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The countdown displays the next scheduled update, with the last successful publication in its details.
 
 ## Cloudflare: free-tier protection policy
 
@@ -102,4 +100,4 @@ Prefer keyless RSS, public APIs and repositories; manually configure only necess
 
 ## Open decisions
 
-The exact hosting product, cache rules, free rate-limiting entitlement, deployment credentials and source integrations require implementation-time verification. Scientific crossover models need validation against compatible research and hardware data. Google Forms supports account-level rather than person-level deduplication; its real-time submission restrictions remain limited. No security guarantee or universal blockchain attack probability is implied.
+The Pages project, deployment credentials, public domain, and custom-zone protection settings require launch configuration. Pages’ built-in caching and protections are used for the initial pages.dev host. Scientific crossover models need validation against compatible research and hardware data. Google Forms supports account-level rather than person-level deduplication; its real-time submission restrictions remain limited. No security guarantee or universal blockchain attack probability is implied.

@@ -1,17 +1,19 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { loadEnvironment, publicConfiguration } from '../runner/environment.mjs';
 import { manifestIsValid } from '../config/publication.mjs';
 import { initialManifest, readJson, releaseRoot } from '../runner/publication.mjs';
 
 const environment = process.argv[2] ?? 'local';
 if (!['local', 'prod'].includes(environment)) throw new Error('invalid_environment');
+const environmentValues = await loadEnvironment(environment);
 const selected = environment === 'prod' ? 'live' : await readFile('.race/local/selection', 'utf8').catch(error => {
   if (error.code === 'ENOENT') return 'live';
   throw error;
 });
 if (!['live', 'fixture'].includes(selected)) throw new Error('invalid_selection');
 const input = join(releaseRoot(environment, selected), 'data');
-const manifest = await readJson(join(input, 'manifest.json'), initialManifest(new Date()));
+const manifest = await readJson(join(input, 'manifest.json'), initialManifest(new Date(), environmentValues.UPDATE_CADENCE_HOURS));
 if (!manifestIsValid(manifest) || manifest.release && manifest.mode !== selected ||
     environment === 'prod' && (manifest.mode !== 'live' || !manifest.release)) throw new Error('invalid_build_input');
 const directory = '.race/assets';
@@ -29,3 +31,6 @@ for (const id of ids) {
   await cp(source, join(data, 'releases', name));
 }
 await writeFile(join(data, 'manifest.json'), JSON.stringify(manifest));
+
+await cp('doc/methodology.md', join(directory, 'methodology.md'));
+await writeFile(join(data, 'public.json'), JSON.stringify(publicConfiguration(environmentValues)));

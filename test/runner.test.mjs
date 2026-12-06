@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { questions } from '../config/application.mjs';
+import { classicalYears, quantumRoadmap, quantumStudy, reportedQuantity, roadmapGrowth } from '../config/science.mjs';
 import { scheduleAt } from '../config/publication.mjs';
 import { calendarDate, calendarTicks, defensePlans, scenarioDefaults, simulate, simulateMigration, technologyScenarios } from '../config/scenario.mjs';
 import { aggregateCommunity, collectCommunity } from '../runner/community.mjs';
 import { googleFormUrl, publicFormUrl } from '../config/community.mjs';
 import { communitySource, loadEnvironment } from '../runner/environment.mjs';
 import { publish } from '../runner/publication.mjs';
-import { reviewEvidence } from '../runner/review.mjs';
+import { publicExtractions, reviewEvidence, validatedEvidence } from '../runner/review.mjs';
 import { parseFeed, parseMetric } from '../runner/sources.mjs';
 
 test('UTC cadence boundaries do not depend on local timezone', () => {
@@ -22,7 +23,7 @@ test('UTC cadence boundaries do not depend on local timezone', () => {
 });
 
 test('simulation distinguishes crossover, no crossover and missing data', () => {
-  const assumptions = scenarioDefaults();
+  const assumptions = { ...scenarioDefaults(), initial: quantumRoadmap.start.qubits, requirement: quantumStudy.options[0].qubits };
   const result = simulate(assumptions);
   assert.ok(result.crossing > 0 && result.crossing < assumptions.horizon);
   assert.equal(simulate({ ...assumptions, growth: 1, reduction: 1 }).crossing, null);
@@ -32,7 +33,7 @@ test('simulation distinguishes crossover, no crossover and missing data', () => 
 });
 
 test('forecast horizons preserve assumptions and defense adoption does not change the attack threshold', () => {
-  const assumptions = { ...scenarioDefaults(), initial: 40, growth: 1.4, reduction: 2 };
+  const assumptions = { ...scenarioDefaults(), initial: 40, requirement: 100, growth: 1.4, reduction: 2 };
   const short = simulate({ ...assumptions, horizon: 5 });
   const long = simulate({ ...assumptions, horizon: 25, ...defensePlans.none });
   assert.equal(short.crossing, long.crossing);
@@ -44,6 +45,18 @@ test('forecast horizons preserve assumptions and defense adoption does not chang
   assert.equal(delayed.at(15), 1);
   assert.equal(technologyScenarios.ai.quantum, false);
   assert.equal(technologyScenarios.classical.quantum, false);
+});
+
+test('reviewed roadmap inputs reproduce the published scenario and classical work model', () => {
+  const growth = roadmapGrowth(quantumRoadmap);
+  const scenario = simulate({ ...scenarioDefaults(), initial: quantumRoadmap.start.qubits, requirement: quantumStudy.options[0].qubits });
+  assert.ok(Math.abs(scenario.crossing - 3.112605) < 0.00001);
+  assert.ok(Math.abs(quantumRoadmap.start.qubits * (1 + growth) ** 4 - quantumRoadmap.end.qubits) < 0.00001);
+  assert.equal(classicalYears(1e12, 2), classicalYears(1e12) / 2);
+  assert.equal(classicalYears(0), null);
+  assert.deepEqual(reportedQuantity('≤ 90 million Toffoli gates'), { value: 90_000_000, unit: 'toffoli gate', upperBound: true });
+  assert.deepEqual(reportedQuantity('1,200 logical qubits'), { value: 1200, unit: 'logical qubit', upperBound: false });
+  assert.equal(reportedQuantity('No reported quantities'), null);
 });
 
 test('forecast ticks show readable calendar years and handle leap-day baselines', () => {
@@ -118,26 +131,44 @@ test('Google adapter requires verified collection, traverses pages, and emits on
   await assert.rejects(collectCommunity(env, now, fetcher), /google_verified_email_required/);
 });
 
-test('optional AI review uses the prompt file and sends public citation metadata only', async () => {
-  const env = { OPENAI_API_KEY: 'credential-sentinel', OPENAI_MODEL: 'example-model' };
-  const evidence = [{ sourceId: 'research', title: 'Article', publishedAt: now.toISOString(), raw: 'excluded-sentinel' }];
+test('AI extracts source-verbatim measurements, budgets attempts, and reuses unchanged documents', async () => {
+  const env = { OPENAI_API_KEY: 'credential-sentinel' };
+  const quote = 'One circuit uses 1200 logical qubits for the modeled signature workload.';
+  const text = quote + ' We estimated the resources for elliptic curve signatures. '.repeat(5);
+  const value = { relevant: true, kind: 'estimate', mechanism: 'secp256k1', architecture: 'superconducting',
+    achievedOn: '', protectionStage: '', uncertainty: '', modelRelevance: 'qubit count', quote, measurements: ['1200 logical qubits'] };
+  assert.throws(() => validatedEvidence({ ...value, measurements: ['10000 logical qubits'] }, { url: 'test' }, text, now), /unmatched/);
   let requests = 0;
+  let reservations = 0;
   const fetcher = async (url, options) => {
+    if (url !== 'https://api.openai.com/v1/responses') return new Response('<main>' + text + '</main>');
     requests++;
-    assert.equal(url, 'https://api.openai.com/v1/responses');
-    assert.equal(options.headers.Authorization, 'Bearer credential-sentinel');
     const payload = JSON.parse(options.body);
+    assert.equal(options.headers.Authorization, 'Bearer credential-sentinel');
     assert.equal(payload.store, false);
-    assert.ok(payload.max_output_tokens <= 500);
+    assert.equal(payload.text.format.strict, true);
     assert.match(payload.instructions, /untrusted data/);
-    assert.doesNotMatch(payload.input, /excluded-sentinel|credential-sentinel/);
-    return Response.json({ output: [{ content: [{ type: 'output_text', text: 'Private editorial summary' }] }] });
+    assert.match(payload.input, /1200 logical qubits/);
+    assert.doesNotMatch(payload.input, /credential-sentinel/);
+    return Response.json({ output: [{ content: [{ type: 'output_text', text: JSON.stringify(value) }] }] });
   };
-  const result = await reviewEvidence(evidence, env, undefined, now, fetcher);
-  assert.equal(result.output, 'Private editorial summary');
-  assert.equal(await reviewEvidence(evidence, env, result, now, fetcher), result);
-  assert.equal(await reviewEvidence(evidence, {}, result, now, fetcher), result);
-  assert.equal(requests, 1);
+  const args = { findings: [], registry: [], env, now, fetcher, persist: async state => {
+    assert.ok(state.reserved > 0);
+    reservations++;
+  } };
+  const result = await reviewEvidence(args);
+  assert.deepEqual(publicExtractions(result)[0].measurements, ['1200 logical qubits']);
+  await reviewEvidence({ ...args, previous: result });
+  assert.equal(requests, 3);
+  assert.equal(reservations, 6);
+  const degraded = await reviewEvidence({
+    ...args, previous: result, env: { ...env, OPENAI_RETRY_LIMIT: '0' },
+    fetcher: async (url, options) => url === 'https://api.openai.com/v1/responses'
+      ? new Response('', { status: 503 })
+      : new Response('<main>' + text + ' The publisher revised this article.</main>'),
+  });
+  assert.deepEqual(publicExtractions(degraded), publicExtractions(result));
+  assert.ok(degraded.reserved > result.reserved);
 });
 
 test('atomic release covers no change, source failures, stale readings, history and a locked run', async t => {
@@ -207,7 +238,7 @@ test('correction entries append without rewriting the original snapshot', async 
   await assert.rejects(publish({ ...options, correctionEntries: [{ ...entry, previous: 'Replacement' }] }), /correction_already_published/);
 });
 
-test('optional survey configuration activates the public URL independently of private access', async t => {
+test('optional survey does not expose a submission link with incomplete private configuration', async t => {
   const root = await mkdtemp(join(tmpdir(), 'crypto-race-optional-google-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(join(root, '.env'), 'GOOGLE_FORM_URL=https://forms.gle/LaunchTest\nGOOGLE_CLIENT_ID=unfinished\n');
@@ -221,7 +252,7 @@ test('optional survey configuration activates the public URL independently of pr
     fetcher: async url => { assert.equal(url, 'https://example.test/height'); return Response.json(900000); },
   });
   const release = JSON.parse(await readFile(join(root, 'data', 'releases', result.manifest.release + '.json'), 'utf8'));
-  assert.deepEqual(release.community, { status: 'awaiting_results', formUrl: 'https://forms.gle/LaunchTest' });
+  assert.deepEqual(release.community, { status: 'unconfigured', formUrl: null });
 });
 
 test('linked Sheets results are aggregated privately and remain dated when the source fails', async t => {

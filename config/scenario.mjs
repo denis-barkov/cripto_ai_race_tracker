@@ -1,9 +1,12 @@
+import { quantumRoadmap, roadmapGrowth, secondsPerYear } from './science.mjs';
+
+const accelerationPoints = 20;
 export const technologyScenarios = {
   classical: {
     label: 'Classical computing only', quantum: false, evidenceId: 'nist-classical',
     measurement: 'Roughly 128 bits of classical security for 256-bit-order elliptic curves under known methods',
     comparison: 'Conventional computers use classical methods. Published security-strength estimates describe computational work, with no calendar date for a mathematical breakthrough.',
-    outcome: 'No comparable attack timeline. Classical security estimates cannot be read as a date for signature failure.',
+    outcome: 'A generic work estimate can be converted into a duration using a hypothetical elliptic-curve operations rate.',
   },
   ai: {
     label: 'AI without quantum', quantum: false, evidenceId: 'ncsc-ai-pq',
@@ -14,14 +17,14 @@ export const technologyScenarios = {
   quantum: {
     label: 'Quantum roadmap', quantum: true, evidenceId: 'ibm-roadmap',
     measurement: 'IBM’s Starling target pairs 200 logical qubits with 100 million operations',
-    comparison: 'Reliable quantum operations change the computational problem. IBM’s fault-tolerance targets give context. The plotted growth rate is an illustrative assumption.',
-    growth: 25, reduction: 1,
+    comparison: 'Reliable quantum operations change the computational problem. IBM’s fault-tolerance targets give context. The selected curve interpolates between the two announced qubit targets and extrapolates beyond them.',
+    growth: 100 * roadmapGrowth(quantumRoadmap), reduction: 1,
   },
   accelerated: {
     label: 'AI-accelerated quantum', quantum: true, evidenceId: 'secp256k1-estimate',
     measurement: 'Compare estimates by matched logical qubits, gate types, error budgets and execution time',
     comparison: 'Better attack algorithms could reduce the resources needed on a quantum system. The preset assumes faster hardware progress and algorithmic gains, with no quantified AI effect established.',
-    growth: 40, reduction: 2,
+    growth: 100 * roadmapGrowth(quantumRoadmap) + accelerationPoints, extraGrowth: accelerationPoints, reduction: 2,
   },
 };
 
@@ -35,8 +38,6 @@ const defaultHorizon = 15;
 export const horizons = [5, 10, defaultHorizon, 25];
 export const improvementPeriod = 15;
 export const scenarioDefaults = () => ({
-  initial: 10,
-  requirement: 100,
   growth: 1 + technologyScenarios.quantum.growth / 100,
   reduction: technologyScenarios.quantum.reduction,
   activation: defensePlans.timely.activation,
@@ -44,7 +45,7 @@ export const scenarioDefaults = () => ({
   horizon: defaultHorizon,
 });
 
-const yearMs = 365.2425 * 86_400_000;
+const yearMs = secondsPerYear * 1000;
 
 export const yearOffset = (date, origin) => (Date.parse(date) - origin) / yearMs;
 export const yearStartOffset = (year, origin) => (Date.UTC(year, 0, 1) - origin) / yearMs;

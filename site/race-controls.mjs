@@ -1,3 +1,4 @@
+import { classicalYears, roadmapGrowth } from '../config/science.mjs';
 import { defenseRoadmap } from './defense-roadmap.mjs';
 import { lenses } from '../config/application.mjs';
 import { defenses, evidence } from '../config/evidence.mjs';
@@ -48,18 +49,27 @@ function pathFor(samples) {
   return samples.map(point => ({ ...point, year: yearOffset(point.date, origin), label: month.format(new Date(point.date)) }));
 }
 
+const publishedScience = () => release?.mode === 'live' ? release.science?.[network.value] : null;
+const operations = byId('classical-operations');
+const efficiency = byId('classical-efficiency');
+
 function setBaseline() {
   const sample = recorded().at(-1);
-  const defaults = scenarioDefaults();
-  controls.initial.value = sample?.capability ?? defaults.initial;
-  controls.requirement.value = sample?.threshold ?? defaults.requirement;
+  const science = publishedScience();
+  controls.initial.value = sample?.capability ?? science?.roadmap.start.qubits ?? '';
+  controls.requirement.value = sample?.threshold ?? science?.study.options[0].qubits ?? '';
   customBaseline = false;
+}
+
+function technologyGrowth(preset) {
+  const roadmap = publishedScience()?.roadmap;
+  return preset.quantum && roadmap ? 100 * (roadmap.annualGrowth ?? roadmapGrowth(roadmap)) + (preset.extraGrowth ?? 0) : preset.growth ?? 0;
 }
 
 function setTechnology(id) {
   technology = id;
   const values = technologyScenarios[id];
-  controls.growth.value = values.growth ?? 0;
+  controls.growth.value = technologyGrowth(values);
   controls.reduction.value = values.reduction ?? 1;
   setBaseline();
 }
@@ -202,7 +212,7 @@ function render() {
   const model = tech.quantum && controls.initial.validity.valid && controls.requirement.validity.valid ? simulate(scenario) : null;
   const projection = historical || overviewActive ? [] : model?.samples ?? [];
   const envelope = projection.length ? Object.values(technologyScenarios).filter(value => value.quantum)
-    .map(value => simulate({ ...scenario, growth: 1 + value.growth / 100, reduction: value.reduction }).samples) : [];
+    .map(value => simulate({ ...scenario, growth: 1 + technologyGrowth(value) / 100, reduction: value.reduction }).samples) : [];
   const hasCrossing = model?.crossing != null;
   const crossing = !historical && hasCrossing
     ? { year: model.crossing, capability: scenario.initial * scenario.growth ** model.crossing } : null;
@@ -212,6 +222,29 @@ function render() {
     const index = mark.index - (allSamples.length - selectedSamples.length);
     return index < 0 || !past[index] ? [] : [{ ...mark, index }];
   }) : [];
+  const science = publishedScience();
+  const estimates = byId('published-resources');
+  estimates.hidden = !(historical && science && !overviewActive);
+  if (!estimates.hidden) {
+    const largest = Math.max(...science.study.options.map(option => option.qubits));
+    estimates.replaceChildren(el('strong', science.study.kind), el('p', 'No demonstrated hardware result matches the full signature workload.'));
+    for (const { qubits, toffoli } of science.study.options) {
+      const row = el('div', undefined, 'resource-bar');
+      const label = fmt.format(qubits) + ' logical qubits · ' + fmt.format(toffoli) + ' Toffoli gates';
+      const bar = el('meter');
+      bar.max = largest; bar.value = qubits; bar.setAttribute('aria-label', label);
+      row.append(el('span', label), bar);
+      estimates.append(row);
+    }
+    estimates.append(link(science.study.source.url, 'Original study · ' + science.study.source.date + ' ↗'));
+    const hardware = science.hardwareObservation;
+    if (hardware) {
+      estimates.append(el('p', 'Hardware demonstration · ' + hardware.qubits + ' logical qubits in ' +
+        hardware.workload.toLowerCase() + ' · ' + hardware.architecture + '.'),
+      link(hardware.source.url, 'Experiment · ' + hardware.source.date + ' ↗'));
+    }
+    if (science.study.extractedOn) estimates.append(el('small', 'Source text collected and matched ' + science.study.extractedOn));
+  }
   const events = historical || overviewActive ? [] : forecastEvents(scenario, rollout, crossing, tech.quantum, references);
   if (historical || overviewActive) byId('forecast-events').hidden = true;
   chartModel = { origin, past: points.length ? past : [], projection, envelope, selected: point, crossing, events,
@@ -234,7 +267,7 @@ function render() {
   for (const button of ranges) button.setAttribute('aria-pressed', String(Number(button.dataset.range) === limit));
   for (const button of byId('preset-group').children) button.setAttribute('aria-pressed', String(button.dataset.technology === technology));
   byId('range-group').hidden = !historical || !demo;
-  byId('empty-chart').hidden = points.length > 0;
+  byId('empty-chart').hidden = points.length > 0 || !estimates.hidden || (!historical && !tech.quantum && technology === 'classical');
   byId('empty-chart').querySelector('strong').textContent = historical ? 'Comparable measurements unavailable' :
     tech.quantum ? 'Enter values within the allowed ranges' : tech.label;
   byId('empty-chart').querySelector('p').textContent = historical ? 'Explore a hypothetical scenario or inspect the published research below.' :
@@ -245,8 +278,8 @@ function render() {
   byId('envelope-key').hidden = historical;
   byId('chart-key').classList.toggle('projected', !historical);
   byId('chart-text').textContent = historical
-    ? demo ? 'Simulated history · illustrative resource units' : 'Recorded history · compatible logical qubits'
-    : tech.quantum ? 'Hypothetical projection · illustrative units · log scale' : 'Qualitative assessment · no shared resource scale';
+    ? demo ? 'Simulated history · illustrative resource units' : 'Scientific record · published estimates and evidence gaps'
+    : tech.quantum ? 'Hypothetical projection · ' + (demo ? 'illustrative units' : 'logical qubits') + ' · log scale' : 'Qualitative assessment · no shared resource scale';
   byId('resource-title').textContent = !historical && !tech.quantum ? 'What the evidence supports' : 'Signature resource gap';
   byId('mechanism').textContent = lenses[id]?.mechanism ?? Object.values(lenses).map(lens => lens.name).join(' and ');
   byId('coin').textContent = lenses[id]?.icon ?? '◎';
@@ -270,6 +303,28 @@ function render() {
 
   const outcome = !tech.quantum ? 'No modeled date' : !model ? 'Check assumptions' :
     hasCrossing ? yearLabel(model.crossing) + ' · about ' + years(model.crossing) : 'Beyond ' + yearLabel(scenario.horizon);
+  const classical = !historical && !overviewActive && !tech.quantum;
+  byId('classical-result').hidden = !classical || technology === 'ai';
+  const duration = operations.validity.valid && efficiency.validity.valid ? classicalYears(Number(operations.value), Number(efficiency.value)) : null;
+  byId('classical-duration').textContent = duration === null ? 'Enter positive assumptions' : duration.toExponential(2) + ' years';
+  byId('calculation-details').hidden = overviewActive;
+  const detail = historical
+    ? demo ? 'Each point is a local fixture. The percentage is 100 × capability ÷ requirement.'
+      : 'The bars display published logical-qubit estimates for two circuit designs. Gate counts are reported alongside them. Comparable hardware coverage remains unavailable.'
+    : !tech.quantum
+      ? 'T = 2¹²⁸ ÷ (C × E) ÷ seconds per year. C is useful curve operations per second and E is a hypothetical speedup. Generic square-root attacks motivate the 128-bit work factor.'
+      : 'Q(t) = Q₀ × (1 + g)ᵗ. A(t) = A₀ ÷ F^(t/15). Inputs: ' + scenario.initial + ' starting, ' + scenario.requirement + ' required, ' +
+        Math.round((scenario.growth - 1) * 1000) / 10 + '% yearly growth, and ×' + scenario.reduction +
+        ' requirement reduction over 15 years. Migration: clamp((t − activation) ÷ duration, 0, 1), with ' +
+        (scenario.activation === null ? 'no effective activation' : 'activation in year ' + scenario.activation + ' and ' + scenario.migration + ' years to migrate') +
+        '. A crossover compares qubits alone.' + (science?.roadmap.extractedOn ? ' The first IBM target was matched against collected source text on ' +
+          science.roadmap.extractedOn + '.' : '');
+  byId('calculation-text').textContent = detail;
+  byId('calculation-sources').replaceChildren(...(science ? [
+    link(science.study.source.url, 'Circuit estimate ↗'),
+    link(science.roadmap.source.url, 'IBM roadmap ↗'),
+    link(evidence.find(item => item.id === 'nist-classical').url, 'NIST guidance ↗'),
+  ] : []));
   byId('scenario-result').hidden = historical || overviewActive;
   byId('outcome-label').textContent = tech.quantum ? 'Modeled resource crossover' : 'Signature attack outlook';
   byId('quick-result').textContent = outcome;
@@ -278,7 +333,7 @@ function render() {
     : 'Capability stays below the estimated requirement within the displayed window.';
   byId('compact-assessment').textContent = historical || overviewActive ? verdict : 'Hypothetical outlook';
   byId('compact-outcome').textContent = historical || overviewActive ? '' : outcome;
-  byId('growth-output').textContent = '+' + controls.growth.value + '% / yr';
+  byId('growth-output').textContent = '+' + (Math.round(Number(controls.growth.value) * 10) / 10) + '% / yr';
   byId('reduction-output').textContent = '×' + controls.reduction.value;
   byId('activation-output').textContent = scenario.activation === null ? 'No upgrade' : yearLabel(scenario.activation);
   byId('migration-output').textContent = years(controls.migration.value);
@@ -322,13 +377,17 @@ function setView(next, animate = false) {
 }
 
 function resetOrigin() {
-  origin = Date.parse(recorded().at(-1)?.date ?? release?.slot) || Date.now();
+  const science = publishedScience();
+  origin = science ? Date.UTC(science.roadmap.start.year, 0, 1) : Date.parse(recorded().at(-1)?.date ?? release?.slot) || Date.now();
 }
 
 export function updateRace(nextRelease) {
   release = nextRelease;
   resetOrigin();
-  if (!customBaseline) setBaseline();
+  if (!customBaseline) {
+    if (publishedScience()) controls.growth.value = technologyGrowth(technologyScenarios[technology]);
+    setBaseline();
+  }
   render();
 }
 
@@ -390,6 +449,7 @@ function inspectPointer(event) {
   if (closest !== inspected) inspect(closest);
 }
 const resize = new ResizeObserver(repaintRace);
+for (const input of [operations, efficiency]) input.addEventListener('input', render);
 resize.observe(canvas);
 resize.observe(compactCanvas);
 resize.observe(adoptionCanvas);

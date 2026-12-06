@@ -30,7 +30,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
       const errors = [];
       const outbound = [];
       page.on('pageerror', error => errors.push(error.message));
-      page.on('request', request => { if (!request.url().startsWith(base + '/')) outbound.push(request.url()); });
+      page.on('request', request => { if (!request.url().startsWith(base + '/') && !request.url().startsWith('blob:' + base + '/')) outbound.push(request.url()); });
       try {
         const response = await page.goto(base);
         assert.match(response.headers()['content-security-policy'] ?? '', /connect-src 'self'/);
@@ -54,7 +54,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
           await chart.waitFor();
           assert.equal(await page.locator('#readout-capability').textContent(), '402');
         } else {
-          await page.getByText('Comparable measurements unavailable').waitFor();
+          await page.getByText('Published circuit estimates', { exact: true }).waitFor();
         }
         const checkFit = async () => {
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -93,12 +93,16 @@ test('the observatory works in both themes across viewport sizes', async t => {
         await technology.getByRole('button', { name: 'Quantum roadmap', exact: true }).click();
         await chart.waitFor();
         await page.getByRole('link', { name: /IBM Starling target/ }).waitFor();
+        if (!demo) {
+          assert.equal(await page.locator('#readout-capability').textContent(), '200');
+          assert.equal(await page.locator('#readout-threshold').textContent(), '1,200');
+        }
         const defaultDate = await output.textContent();
         assert.match(defaultDate, /^(?:20\d{2}|Beyond 20\d{2})/);
         const baseline = await chart.evaluate(element => element.toDataURL());
         await technology.getByRole('button', { name: 'AI-accelerated quantum' }).click();
         assert.notEqual(await chart.evaluate(element => element.toDataURL()), baseline);
-        assert.equal(await page.locator('#growth-output').textContent(), '+40% / yr');
+        assert.match(await page.locator('#growth-output').textContent(), /^\+97(?:\.\d+)?% \/ yr$/);
         assert.equal(await page.locator('#reduction-output').textContent(), '×2');
         const beforeActivation = await output.textContent();
         const defensePlan = page.getByLabel('Defense plan');
@@ -158,7 +162,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
         assert.equal(await output.textContent(), beforeActivation);
         await observed.click();
         if (demo) assert.equal(await page.locator('#readout-capability').textContent(), '317');
-        else await page.getByText('Comparable measurements unavailable').waitFor();
+        else await page.getByText('Published circuit estimates', { exact: true }).waitFor();
 
         assert.equal(await growth.isVisible(), false);
         await page.getByLabel('Network', { exact: true }).selectOption('overview');
@@ -191,7 +195,17 @@ test('the observatory works in both themes across viewport sizes', async t => {
         await page.getByText('Compare classical, AI and quantum computing', { exact: true }).click();
         assert.equal(await page.locator('#technology-cards article').count(), 4);
         if (desktop) await capture('race-intelligence', page.locator('#research-basis'));
-        assert.equal(await page.getByRole('dialog').count(), 0);
+        if (desktop && !demo) {
+          assert.equal(await page.locator('#personal-contact').isVisible(), false);
+          await page.getByText('How is this calculated?', { exact: true }).click();
+          await page.getByText('The bars display published logical-qubit estimates', { exact: false }).waitFor();
+        }
+        await page.getByRole('button', { name: 'Share the Current Race' }).click();
+        const share = page.getByRole('dialog');
+        await share.getByRole('img', { name: 'Shareable race summary' }).waitFor();
+        await share.getByRole('link', { name: 'Download image' }).waitFor();
+        assert.match(await share.getByRole('textbox', { name: 'Prepared post' }).inputValue(), /The Crypto Race.*Ethereum/);
+        await share.getByRole('button', { name: 'Close' }).click();
 
         await theme.click();
         await page.reload();
@@ -219,6 +233,13 @@ test('the observatory works in both themes across viewport sizes', async t => {
           for (const path of ['/.env', '/runner/cli.mjs', '/api', '/private/state.json']) {
             assert.equal((await page.request.get(base + path)).status(), 404);
           }
+          await page.route('**/data/public.json', route => route.fulfill({ json: { author: 'Test author', site: 'https://example.org/',
+            linkedin: 'https://www.linkedin.com/in/example/', stripe: 'https://buy.stripe.com/example', github: 'https://github.com/example/project' } }));
+          await page.reload();
+          await page.getByRole('link', { name: 'Connect with Me on LinkedIn' }).waitFor();
+          assert.equal(await page.locator('#stripe-link').getAttribute('href'), 'https://buy.stripe.com/example');
+          assert.equal(await page.locator('#github-link').getAttribute('href'), 'https://github.com/example/project');
+          await page.unroute('**/data/public.json');
           if (manifest.release) {
             const path = '/data/releases/' + manifest.release + '.json';
             const raw = await (await page.request.get(base + path)).json();

@@ -1,11 +1,11 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { settings } from '../config/application.mjs';
 
-export async function request(url, { fetcher = fetch, headers, method = 'GET', body, limit = settings.feedMaxBytes } = {}) {
+export async function request(url, { fetcher = fetch, headers, method = 'GET', body, timeout = settings.requestTimeoutMs, limit = settings.feedMaxBytes } = {}) {
   for (let attempt = 0; ; attempt++) {
     try {
       const result = await fetcher(url, {
-        headers, body, method, redirect: 'error', signal: AbortSignal.timeout(settings.requestTimeoutMs),
+        headers, body, method, redirect: 'error', signal: AbortSignal.timeout(timeout),
       });
       if (result.status === 304) return { status: 304, headers: result.headers, text: '' };
       if (!result.ok) {

@@ -15,6 +15,25 @@ export function communitySource(values) {
   return { formId: values.GOOGLE_FORM_ID, sheetId, tab };
 }
 
+export function publicConfiguration(values) {
+  const urls = {
+    site: ['PUBLIC_SITE_URL'], linkedin: ['PUBLIC_LINKEDIN_URL', 'linkedin.com'],
+    x: ['PUBLIC_X_URL', 'x.com'], github: ['PUBLIC_GITHUB_URL', 'github.com'],
+    stripe: ['PUBLIC_STRIPE_URL', 'buy.stripe.com'],
+  };
+  const config = { author: values.PUBLIC_AUTHOR_NAME?.trim().slice(0, 80) || 'Denis Barkov' };
+  for (const [name, [key, host]] of Object.entries(urls)) {
+    const value = values[key]?.trim();
+    if (!value) continue;
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+        (host && url.hostname !== host && url.hostname !== 'www.' + host)) throw new Error('invalid_' + key);
+    if (name === 'site' && (url.search || url.hash || url.pathname !== '/' || !/^[a-z\d.-]+$/i.test(url.hostname))) throw new Error('invalid_' + key);
+    config[name] = url.href;
+  }
+  return config;
+}
+
 export async function loadEnvironment(environment, root = '.') {
   if (!['local', 'prod'].includes(environment)) throw new Error('invalid_environment');
   const read = async name => {
@@ -26,6 +45,12 @@ export async function loadEnvironment(environment, root = '.') {
     }
   };
   const values = { ...await read('.env'), ...await read('.env.' + environment) };
+  if (values.UPDATE_CADENCE_HOURS?.trim()) {
+    const cadence = Number(values.UPDATE_CADENCE_HOURS);
+    if (!Number.isInteger(cadence) || cadence < 1 || 24 % cadence) throw new Error('invalid_UPDATE_CADENCE_HOURS');
+    values.UPDATE_CADENCE_HOURS = cadence;
+  } else delete values.UPDATE_CADENCE_HOURS;
+  publicConfiguration(values);
   if (values.OPENAI_API_KEY) values.OPENAI_MODEL ||= settings.ai.model;
   return values;
 }

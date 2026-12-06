@@ -4,7 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b10">
-  <meta name="description" content="Explore how AI and quantum computing could change blockchain security.">
+  <meta name="description" content="Track AI, quantum computing, and blockchain security, with Bitcoin as the flagship. Explore published evidence and simulate what could change.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="The Crypto Race · AI vs Blockchain">
+  <meta property="og:description" content="Can blockchains evolve fast enough to withstand emerging cryptographic threats?">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="The Crypto Race · AI vs Blockchain">
+  <meta name="twitter:description" content="Track AI, quantum computing and blockchain security.">
+  <link rel="icon" href="/race-icon.svg" type="image/svg+xml">
+  <!-- public-social -->
   <title>The Crypto Race · AI vs Blockchain</title>
   <link rel="stylesheet" href="/design/tokens.css">
   <link rel="stylesheet" href="/site/style.css">
@@ -22,7 +30,7 @@
   <main class="shell" id="race" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div>
-        <div class="hero-meta"><span class="overline">Blockchain security observatory</span><span id="demo-tag" class="tag" hidden>Simulated data</span></div>
+        <div class="hero-meta"><span class="overline" id="edition-date">Independent security observatory</span><span id="demo-tag" class="tag" hidden>Simulated data</span></div>
         <h1 id="hero-title"><span>AI</span> vs. Blockchain<span class="period">.</span></h1>
         <p>Track what quantum computing and AI research could mean for blockchain security.</p>
       </div>
@@ -60,6 +68,7 @@
             </div>
           </div>
           <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum capability</span><span><i class="line-key defense"></i> Estimated attack requirement</span><span id="envelope-key" hidden><i class="line-key band"></i> Preset capability range</span></div>
+          <div id="published-resources" class="published-resources" hidden></div>
           <div class="chart-frame">
             <div id="empty-chart" class="empty-chart"><span aria-hidden="true">⌁</span><strong>Comparable measurements unavailable</strong><p>Explore a hypothetical scenario or inspect the published research below.</p><button class="button-link" type="button" id="show-future">Explore future scenarios ↗</button></div>
             <canvas id="race-canvas" height="330" role="img" aria-label="Resource comparison chart" aria-describedby="chart-text chart-readout" hidden></canvas>
@@ -71,6 +80,7 @@
           <div class="milestones" id="milestones" aria-label="Chart milestones"></div>
           <div id="forecast-events" class="milestones forecast-events" aria-label="Future timeline events" hidden></div>
           <div class="chart-links"><a href="#research-basis" data-open>What moves the race ↗</a><a href="#methodology" data-open>Chart methodology ↗</a></div>
+          <details class="inline-details" id="calculation-details"><summary>How is this calculated?</summary><p id="calculation-text"></p><div id="calculation-sources"></div></details>
           </div>
         </div>
         <aside class="workspace" id="explore" aria-labelledby="explore-title">
@@ -92,7 +102,7 @@
               <summary>Simulate your own scenario</summary>
               <div class="inline-controls" id="scenario-controls">
                 <div id="quantum-controls">
-                  <div class="sim-control quantum"><label for="quick-growth">Quantum growth <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="60" step="1"></div>
+                  <div class="sim-control quantum"><label for="quick-growth">Quantum growth <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="120" step="any"></div>
                   <div class="sim-control ai"><label for="quick-reduction">Algorithm efficiency <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25" aria-describedby="ai-hint"></div>
                 </div>
                 <div class="sim-control defense" id="activation-control"><label for="quick-activation">Protection starts <output id="activation-output" for="quick-activation"></output></label><input id="quick-activation" type="range" min="0" max="25" step=".5"></div>
@@ -101,13 +111,20 @@
                   <summary>Advanced assumptions</summary>
                   <p id="ai-hint"></p>
                   <div class="numeric-controls">
-                    <label for="quick-initial">Starting capability</label><input id="quick-initial" type="number" min="1" max="10000" step="1" required>
-                    <label for="quick-requirement">Starting attack requirement</label><input id="quick-requirement" type="number" min="1" max="10000" step="1" required>
+                    <label for="quick-initial">Starting logical qubits</label><input id="quick-initial" type="number" min="1" max="10000" step="1" required>
+                    <label for="quick-requirement">Required logical qubits</label><input id="quick-requirement" type="number" min="1" max="10000" step="1" required>
                   </div>
                 </details>
                 <button class="button-link" id="reset-scenario" type="button">Reset custom settings</button>
               </div>
             </details>
+          </div>
+          <div class="outcome" id="classical-result" hidden>
+            <label for="classical-operations">Hypothetical curve operations per second</label>
+            <input id="classical-operations" type="number" min="1" max="1e30" step="any" value="1000000000000">
+            <label for="classical-efficiency">Hypothetical algorithmic speedup</label>
+            <input id="classical-efficiency" type="number" min="1" max="1e12" step="any" value="1">
+            <strong id="classical-duration"></strong>
           </div>
           <div class="outcome" id="scenario-result" hidden>
             <p class="overline" id="outcome-label">Modeled crossover</p><strong id="quick-result"></strong>
@@ -117,6 +134,10 @@
           </div>
         </aside>
       </div>
+    </section>
+    <section class="panel section latest" aria-labelledby="latest-title">
+      <div id="latest-content" hidden><h2 id="latest-title">Latest developments</h2><ul id="latest-stories"></ul></div>
+      <button type="button" class="primary" id="share-race">Share the Current Race</button>
     </section>
     <section class="panel section intelligence" id="research-basis" aria-labelledby="research-title">
       <header class="section-heading"><div><p class="overline">Race intelligence</p><h2 id="research-title">What moves the race</h2></div></header>
@@ -149,10 +170,11 @@
       <header class="section-heading"><div><p class="overline">Sources and assumptions</p><h2 id="evidence-title">Evidence &amp; intelligence</h2></div></header>
       <details class="disclosure" id="evidence-library"><summary>Research milestones and primary sources</summary><div id="evidence-cards"></div></details>
       <details class="disclosure"><summary>Source health and recent findings</summary><p id="source-counts"></p><ul id="sources"></ul><ul id="findings"></ul></details>
+      <details class="disclosure" id="extraction-library" hidden><summary>Source-backed automated research extracts</summary><ul id="extraction-list"></ul></details>
       <details class="disclosure" id="methodology"><summary>Chart and scenario methodology</summary>
         <p>Physical qubits are hardware components. Logical qubits encode information with error correction. Comparing capability with an estimate requires the same workload, reliable gate types and counts, error budget, and execution time. Those conditions cannot currently be checked for the published evidence. Demo history uses simulated, normalized values.</p>
         <p>In a scenario, quantum capability grows at the chosen annual rate. The chosen algorithmic improvement is defined over a fixed reference period so changing the forecast window preserves the model assumptions. A crossover meets one modeled resource requirement. Protection activation and migration determine the separate share of legacy usage.</p>
-        <p>AI-assisted cryptanalysis can change resource estimates when substantiated by research. Automated headlines are discovery leads. Optional AI review is private and supplies no observations or scenario values.</p>
+        <p>Source-backed extracts are discovery leads. Model inputs use reviewed studies and roadmap targets. <a href="/methodology.md">Read the complete scientific methodology</a>.</p>
         <p id="methodology-citations"></p>
       </details>
       <details class="disclosure" id="archive"><summary>Snapshot archive and downloads</summary>
@@ -162,6 +184,15 @@
       </details>
     </section>
   </main>
-  <footer class="shell footer"><span>The Crypto Race</span><a href="#race">Back to top ↑</a></footer>
+  <section class="shell personal" aria-label="About the project">
+    <p>Independent educational project by <strong id="author">Denis Barkov</strong>. No investment recommendations.</p>
+    <div class="personal-links">
+      <article class="panel section" id="personal-contact" hidden><h2>Let’s talk</h2><p>Ideas, corrections, or questions about AI? I’d love to hear from you.</p><a class="primary" id="linkedin-link">Connect with Me on LinkedIn ↗</a></article>
+      <article class="panel section" id="personal-support" hidden><h2>Enjoyed the project?</h2><p>AI tokens, domains, and coffee all add up. If you enjoyed the race, feel free to buy me a coffee. Cheers!</p><a class="primary" id="stripe-link">Buy Me a Coffee ↗</a></article>
+    </div>
+    <details class="inline-details"><summary>Privacy</summary><p>The site serves public snapshots. Theme preference stays in your browser. The site has no visitor analytics or accounts. Hosting and any external services you open handle requests under their own policies. If enabled, the optional Google survey verifies accounts and publishes only aggregate results.</p></details>
+  </section>
+  <footer class="shell footer"><span>The Crypto Race</span><small id="repository" hidden><a id="github-link">Public Project Repository ↗</a> · Contact the creator about contributing.</small><a id="x-link" hidden>Author on X ↗</a><button class="button-link" type="button" id="share-project">Share Project</button><a href="#race">Back to top ↑</a></footer>
+  <dialog id="share-dialog" aria-labelledby="share-title"><h2 id="share-title">Share the Current Race</h2><img id="share-image" alt="Shareable race summary" hidden><label for="share-post">Prepared post</label><textarea id="share-post" rows="5" readonly></textarea><div class="share-actions"><button type="button" id="native-share" hidden>Share</button><a id="download-image" download="the-crypto-race.png" hidden>Download image</a><button type="button" id="copy-post">Copy post</button></div><div class="share-actions" id="share-platforms"></div><p class="muted" id="share-status" role="status"></p><button type="button" id="close-share">Close</button></dialog>
 </body>
 </html>

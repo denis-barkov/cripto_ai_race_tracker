@@ -1,3 +1,5 @@
+import { updateSharing } from './share.mjs';
+import { editorialDevelopments } from '../config/science.mjs';
 import { publicFormUrl } from '../config/community.mjs';
 import { defenseRoadmap } from './defense-roadmap.mjs';
 import { settings, lenses, questions } from '../config/application.mjs';
@@ -13,6 +15,44 @@ let manifest;
 let current;
 let polling = false;
 let archiveRequest = 0;
+let publicConfig = {};
+const monthAndYear = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' });
+const developmentTime = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
+const developmentDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+function renderPublicFeatures() {
+  const items = (current?.developments ?? editorialDevelopments).filter(item => item.date).slice(0, 3);
+  const today = new Date().toISOString().slice(0, 10);
+  byId('latest-content').hidden = !items.length;
+  byId('latest-title').textContent = items.some(item => item.date.slice(0, 10) === today) ? 'Today’s Latest' : 'Latest Developments';
+  byId('latest-stories').replaceChildren(...items.map(item => {
+    const row = el('li');
+    const date = new Date(item.date);
+    const time = item.date.includes('T') && date.toISOString().slice(11, 19) !== '00:00:00'
+      ? ' · ' + developmentTime.format(date) + ' UTC' : '';
+    row.append(document.createTextNode(developmentDate.format(date) + time + ' · '), link(item.url, item.title));
+    return row;
+  }));
+  byId('author').textContent = publicConfig.author ?? byId('author').textContent;
+  for (const [field, id, container] of [['linkedin', 'linkedin-link', 'personal-contact'], ['stripe', 'stripe-link', 'personal-support'],
+    ['github', 'github-link', 'repository'], ['x', 'x-link', 'x-link']]) {
+    const anchor = byId(id);
+    const url = publicConfig[field];
+    byId(container).hidden = !url;
+    if (url) { anchor.href = url; anchor.rel = 'noopener noreferrer'; }
+    else anchor.removeAttribute('href');
+  }
+  const extractions = current?.extractions ?? [];
+  byId('extraction-library').hidden = !extractions.length;
+  byId('extraction-list').replaceChildren(...extractions.map(record => {
+    const row = el('li');
+    // Show bounded, source-verbatim measurements. Model-authored analysis stays out of the public assessment.
+    const summary = [record.date?.slice(0, 10), record.measurements.join(' · ')].filter(Boolean).join(' · ');
+    row.append(link(record.url, summary || 'Read the original publication ↗'));
+    return row;
+  }));
+  updateSharing(publicConfig, current, items);
+}
 
 try {
   const preference = localStorage.getItem('crypto-race-theme');
@@ -151,7 +191,7 @@ function renderCommunity() {
   const isDemo = current?.mode === 'fixture' && Boolean(current.demo);
   const form = byId('form-link');
   const url = publicFormUrl(data?.formUrl);
-  const visible = Boolean(url) || isDemo || data?.status === 'published';
+  const visible = isDemo || ['published', 'suppressed'].includes(data?.status) || Boolean(url && data?.status === 'awaiting_results');
   byId('community').hidden = byId('community-nav').hidden = !visible;
   form.hidden = !url;
   byId('community-demo-tag').hidden = !isDemo;
@@ -291,10 +331,11 @@ function renderArchive() {
 }
 
 function tick() {
+  byId('edition-date').textContent = monthAndYear.format(new Date()) + ' · Independent Security Observatory';
   const output = byId('countdown');
   if (!manifest) return;
   const seconds = Math.ceil((Date.parse(manifest.nextScheduled) - Date.now()) / 1000);
-  output.textContent = seconds <= 0 ? 'Awaiting next update' : [
+  output.textContent = seconds <= 0 ? 'Update overdue' : [
     Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60,
   ].map(value => String(value).padStart(2, '0')).join(':');
 }
@@ -325,6 +366,7 @@ async function refresh() {
       renderEvidence();
       renderArchive();
       renderCommunity();
+      renderPublicFeatures();
     }
     tick();
   } catch {
@@ -338,6 +380,8 @@ refreshTheme();
 updateRace();
 renderEvidence();
 renderCommunity();
+renderPublicFeatures();
+void dataFrom('/data/public.json').then(value => { publicConfig = value; renderPublicFeatures(); }).catch(() => {});
 void refresh();
 setInterval(tick, 1000);
 setInterval(() => { if (!document.hidden) void refresh(); }, settings.manifestPollMs);

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build preview demo cron cron-offline cron-loop check test test-browser deploy
+.PHONY: help setup build preview demo cron cron-offline cron-loop check test test-browser pages-project deploy
 export CF_SEND_TELEMETRY := false
 export WRANGLER_SEND_METRICS := false
 PORT ?= 4173
@@ -16,6 +16,7 @@ help:
 	@echo 'make check         Run syntax checks and build'
 	@echo 'make test          Run runner and application tests'
 	@echo 'make test-browser  Run Chrome checks and save screenshots to .local/screenshots'
+	@echo 'make pages-project ENVIRONMENT=prod   Create or verify the configured Direct Upload project'
 	@echo 'make deploy ENVIRONMENT=prod   Publish the verified static bundle to Cloudflare'
 
 setup:
@@ -32,13 +33,11 @@ preview:
 
 cron:
 	node runner/cli.mjs live $(ENVIRONMENT)
-	$(MAKE) build
 
 demo: cron-offline
 
 cron-offline:
 	node runner/cli.mjs fixture local
-	$(MAKE) build ENVIRONMENT=local
 
 cron-loop:
 	node runner/cli.mjs schedule $(ENVIRONMENT)
@@ -52,6 +51,9 @@ test:
 
 test-browser:
 	RACE_SCREENSHOTS=$${RACE_SCREENSHOTS:-1} node --test test/browser.smoke.mjs
+
+pages-project:
+	node scripts/deploy.mjs $(ENVIRONMENT) provision
 
 deploy:
 	node scripts/deploy.mjs $(ENVIRONMENT)

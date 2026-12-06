@@ -8,14 +8,15 @@ import { publicFormUrl } from '../config/community.mjs';
 import { sources } from '../config/sources.mjs';
 import { collectSources, publicSources } from './sources.mjs';
 import { collectCommunity } from './community.mjs';
-import { reviewEvidence } from './review.mjs';
+import { extractedDevelopments, publicExtractions, reviewEvidence } from './review.mjs';
 import { safeFailure } from './http.mjs';
 import { demoSnapshot } from './demo.mjs';
+import { editorialDevelopments, scienceFor } from '../config/science.mjs';
 import { communitySource } from './environment.mjs';
 
 export const releaseRoot = (environment, mode) => join('.race', environment, mode);
-export const initialManifest = now => ({ schema: 1, mode: 'unpublished', release: null, history: [],
-  lastPublished: null, cadenceHours: settings.cadenceHours, nextScheduled: scheduleAt(now).next });
+export const initialManifest = (now, cadence = settings.cadenceHours) => ({ schema: 1, mode: 'unpublished', release: null, history: [],
+  lastPublished: null, cadenceHours: cadence, nextScheduled: scheduleAt(now, cadence).next });
 
 export async function readJson(file, fallback) {
   try {
@@ -54,9 +55,10 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
     throw error;
   }
   try {
-    const manifest = await readJson(manifestFile, initialManifest(now));
+    const cadence = env.UPDATE_CADENCE_HOURS ?? settings.cadenceHours;
+    const manifest = await readJson(manifestFile, initialManifest(now, cadence));
     if (!manifestIsValid(manifest)) throw new Error('invalid_previous_manifest');
-    const schedule = scheduleAt(now);
+    const schedule = scheduleAt(now, cadence);
     const previousState = await readJson(join(privateDirectory, 'state.json'), {});
     const results = await collectSources(previousState.sources ?? {}, { now, fetcher }, registry);
     const health = publicSources(registry, results);
@@ -68,8 +70,8 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
     }
     const findings = [...known.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 30);
     const previousRelease = manifest.release ? await readJson(join(releases, manifest.release + '.json'), null) : null;
-    const formUrl = mode === 'live' ? publicFormUrl(env.GOOGLE_FORM_URL) : null;
     const surveySource = mode === 'live' ? communitySource(env) : null;
+    const formUrl = surveySource ? publicFormUrl(env.GOOGLE_FORM_URL) : null;
     let community = { status: formUrl ? 'awaiting_results' : 'unconfigured', formUrl };
     let surveyCache;
     if (surveySource) {
@@ -91,19 +93,11 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
           : { status: 'unavailable', formUrl };
       }
     }
-    let review = previousState.review;
+    const statePath = join(privateDirectory, 'state.json');
+    let review = previousState.extraction;
     if (mode === 'live' && env.OPENAI_API_KEY) {
-      const day = now.toISOString().slice(0, 10);
-      if (previousState.aiAttemptDay !== day) {
-        previousState.aiAttemptDay = day;
-        // Record the attempt first so a provider failure cannot cause repeated spend.
-        await atomicWrite(join(privateDirectory, 'state.json'), JSON.stringify({ ...previousState, sources: results }));
-        try {
-          review = await reviewEvidence(findings, env, review, now, fetcher);
-        } catch (error) {
-          console.warn(JSON.stringify({ event: 'private_review_failed', severity: 'warn', reason: safeFailure(error) }));
-        }
-      }
+      review = await reviewEvidence({ findings, registry, env, previous: review, now, fetcher,
+        persist: extraction => atomicWrite(statePath, JSON.stringify({ sources: results, survey: surveyCache, extraction })) });
     }
     const comparison = Object.fromEntries(Object.keys(lenses).map(network => [network, {
       status: 'Insufficient evidence', measured: null, threshold: null, forecast: 'Not estimable',
@@ -117,14 +111,20 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
       if (correctionLog.has(id) && JSON.stringify(correctionLog.get(id)) !== JSON.stringify(entry)) throw new Error('correction_already_published');
       correctionLog.set(id, entry);
     }
+    const extractions = publicExtractions(review);
+    const developments = [...new Map([...extractedDevelopments(review), ...editorialDevelopments]
+      .map(item => [item.url, item])).values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
     const current = {
       schema: 1, mode, methodology: settings.methodology, slot: schedule.slot, comparison,
+      science: Object.fromEntries(Object.keys(lenses).map(network => [network, scienceFor(network, extractions)])),
+      developments,
+      extractions,
       evidence, defenses, sources: health, findings, community, corrections: [...correctionLog.values()],
       metrics: Object.fromEntries(registry.filter(source => source.type !== 'feed').map(source => {
         const result = results[source.id];
         if (!result?.metric) return [source.id, null];
         return [source.id, { ...result.metric, sourceId: source.id,
-          stale: !['ok', 'unchanged'].includes(result.status) || now - new Date(result.metric.observedAt) > settings.cadenceHours * 7_200_000 }];
+          stale: !['ok', 'unchanged'].includes(result.status) || now - new Date(result.metric.observedAt) > cadence * 7_200_000 }];
       })),
       counts: { monitored: health.filter(source => source.enabled).length, succeeded,
         newFindings: findings.filter(finding => !previousRelease?.findings.some(prior => prior.url === finding.url)).length },
@@ -144,13 +144,13 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
       metrics: Object.fromEntries(Object.entries(value.metrics).map(([id, metric]) =>
         [id, metric && id !== 'price' ? { ...metric, observedAt: null } : metric])),
     });
-    await atomicWrite(join(privateDirectory, 'state.json'), JSON.stringify({ sources: results, survey: surveyCache, review, aiAttemptDay: previousState.aiAttemptDay }));
-    if (previousRelease && semantic(previousRelease) === semantic(current)) return { manifest, changed: false };
+    await atomicWrite(statePath, JSON.stringify({ sources: results, survey: surveyCache, extraction: review }));
+    if (previousRelease && manifest.cadenceHours === cadence && semantic(previousRelease) === semantic(current)) return { manifest, changed: false };
     current.publishedAt = time().toISOString();
     const id = createHash('sha256').update(JSON.stringify(current)).digest('hex').slice(0, 24);
     const history = [...manifest.history, { id, date: current.publishedAt, slot: schedule.slot }];
     const next = { schema: 1, mode, release: id, lastPublished: current.publishedAt,
-      nextScheduled: schedule.next, cadenceHours: settings.cadenceHours, history };
+      nextScheduled: schedule.next, cadenceHours: cadence, history };
     if (!manifestIsValid(next)) throw new Error('invalid_release_manifest');
     await atomicWrite(join(releases, id + '.json'), JSON.stringify(current));
     await atomicWrite(manifestFile, JSON.stringify(next));

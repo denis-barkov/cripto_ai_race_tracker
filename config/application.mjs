@@ -1,11 +1,12 @@
 export const settings = Object.freeze({
-  methodology: '1',
+  methodology: '2',
   cadenceHours: 12,
   manifestPollMs: 300_000,
   requestTimeoutMs: 12_000,
   feedMaxBytes: 2_000_000,
   sourceConcurrency: 5,
-  ai: { model: 'gpt-6-luna', outputTokens: 500, maxHeadlines: 12 },
+  ai: { model: 'gpt-6-luna', documents: 4, output: 900, timeout: 25_000, retry: 1, budget: 3,
+    inputRate: 0.10, outputRate: 0.50, contentChars: 12_000 },
   community: { minimum: 10, readDays: 90, hourlyReview: 5, dailyLimit: 20, maxPages: 50 },
 });
 
