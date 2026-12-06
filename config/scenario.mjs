@@ -16,9 +16,10 @@ export function simulate({ initial, requirement, growth, reduction, activation, 
   return {
     crossing: crossing <= horizon ? crossing : null,
     remaining: crossing <= horizon ? 1 - adoptionAt(crossing) : null,
+    adoptionAtEnd: adoptionAt(horizon),
     samples: Array.from({ length: 31 }, (_, index) => {
       const year = horizon * index / 30;
-      return { year, capability: initial * growth ** year, threshold: requirement / reduction ** (year / horizon) };
+      return { year, capability: initial * growth ** year, threshold: requirement / reduction ** (year / horizon), adoption: adoptionAt(year) };
     }),
   };
 }

@@ -3,10 +3,9 @@ import { evidence, defenses } from '../config/evidence.mjs';
 import { releasePath, manifestIsValid } from '../config/publication.mjs';
 import { repaintRace, updateRace } from './race-controls.mjs';
 import { byId, el, formatDate, fmt, link } from './dom.mjs';
-import './wizard.mjs';
+import { drawCommunityTrend } from './community-trend.mjs';
 
 const theme = byId('theme');
-const themePreference = matchMedia('(prefers-color-scheme: dark)');
 let manifest;
 let current;
 let polling = false;
@@ -16,10 +15,12 @@ try {
   const preference = localStorage.getItem('crypto-race-theme');
   if (['light', 'dark'].includes(preference)) document.documentElement.dataset.theme = preference;
 } catch { /* Storage is optional. */ }
-const isDark = () => (document.documentElement.dataset.theme ?? (themePreference.matches ? 'dark' : 'light')) === 'dark';
+const isDark = () => document.documentElement.dataset.theme !== 'light';
 function refreshTheme() {
   theme.setAttribute('aria-label', isDark() ? 'Switch to light theme' : 'Switch to dark theme');
+  theme.textContent = isDark() ? '☼' : '☾';
   repaintRace();
+  repaintCommunity();
 }
 theme.addEventListener('click', () => {
   const next = isDark() ? 'light' : 'dark';
@@ -27,8 +28,6 @@ theme.addEventListener('click', () => {
   try { localStorage.setItem('crypto-race-theme', next); } catch { /* Storage is optional. */ }
   refreshTheme();
 });
-themePreference.addEventListener('change', refreshTheme);
-refreshTheme();
 
 function card(kicker, title, detail, source) {
   const article = el('article', undefined, 'card');
@@ -41,30 +40,30 @@ function renderEvidence() {
   const items = current?.evidence ?? evidence;
   byId('evidence-cards').replaceChildren(...items.map(item => {
     const row = el('details', undefined, 'research-row');
-    row.append(el('summary', item.title), el('p', [item.class, item.organization, item.date].filter(Boolean).join(' · ')),
-      el('p', item.summary), link(item.url, 'Open primary source ↗'));
+    row.id = 'citation-' + item.id;
+    const when = item.date ? [item.dateLabel, item.date].filter(Boolean).join(' ') : 'Living document';
+    row.append(el('summary', item.title), el('p', [item.class, item.organization, when].join(' · ')),
+      el('p', item.summary), citation(item));
     return row;
   }));
-  const defenseRows = (current?.defenses ?? defenses).map(item => {
-    const source = items.find(source => source.id === item.evidenceId);
-    const row = el('details', undefined, 'defense-row');
-    const heading = el('summary');
-    const title = el('span', item.title);
-    const stages = el('span', undefined, 'defense-rail');
-    for (const label of ['Research', 'Proposal', 'Implementation', 'Testing', 'Activation', 'Adoption']) {
-      const mark = el('i');
-      mark.title = label;
-      mark.setAttribute('aria-hidden', 'true');
-      mark.classList.toggle('reached', label === 'Research' || label === 'Proposal' && item.stage === 'Proposal');
-      stages.append(mark);
-    }
-    stages.setAttribute('aria-hidden', 'true');
-    heading.append(el('small', lenses[item.network].symbol), title, el('small', item.stage, 'stage'), stages);
-    row.append(heading, el('p', source?.summary));
-    if (source) row.append(link(source.url, 'View milestone ↗'));
-    return row;
-  });
-  byId('defense-cards').replaceChildren(...defenseRows);
+  const references = new Map(items.map(item => [item.id, item]));
+  const themes = [
+    ['AI-assisted cryptanalysis', 'ncsc-ai-pq', 'Independent assessment of AI-related findings.'],
+    ['Quantum experiments', 'willow-qec', 'Measured error correction in a quantum memory.'],
+    ['Signature resource estimates', 'secp256k1-estimate', 'A research estimate for a specific signature workload.'],
+  ];
+  byId('research-basis').replaceChildren(...themes.flatMap(([title, id, description]) => {
+    const item = references.get(id);
+    if (!item) return [];
+    const card = el('article', undefined, 'evidence-theme');
+    card.append(el('h3', title), el('p', description), citation(item));
+    return [card];
+  }));
+  byId('methodology-citations').replaceChildren(...themes.flatMap(([, id]) => {
+    const item = references.get(id);
+    return item ? [citation(item), document.createTextNode(' ')] : [];
+  }));
+  renderDefenses();
   const list = byId('sources');
   const sources = current?.sources ?? [];
   list.replaceChildren(...sources.map(source => {
@@ -100,7 +99,51 @@ function renderEvidence() {
     ? corrections.map(item => item.date + ' · ' + item.reason + ' · previous entry: ' + item.previous).join(' | ') : 'No published corrections.';
 }
 
+function citation(item) {
+  return link(item.url, item.organization + ' ↗');
+}
+
+const stages = ['Research', 'Proposal', 'Implementation', 'Testing', 'Activation', 'Adoption'];
+function renderDefenses() {
+  const network = byId('network').value;
+  byId('defense-network').textContent = lenses[network].name;
+  const rows = (current?.defenses ?? defenses).filter(item => item.network === network);
+  const items = current?.evidence ?? evidence;
+  byId('defense-cards').replaceChildren(...rows.map(item => {
+    const source = items.find(entry => entry.id === item.evidenceId);
+    const update = items.find(entry => entry.id === item.updateId);
+    const row = el('article', undefined, 'defense-row');
+    const title = el('div', undefined, 'defense-title');
+    title.append(el('h3', item.title), el('span', item.stage, 'stage'));
+    const road = el('ol', undefined, 'defense-rail');
+    road.setAttribute('aria-label', 'Protection stages');
+    const position = stages.indexOf(item.stage);
+    stages.forEach((stage, index) => {
+      const step = el('li', stage);
+      if (index <= position) step.classList.add('reached');
+      if (index === position) step.setAttribute('aria-current', 'step');
+      road.append(step);
+    });
+    row.append(title, el('p', source?.summary), road);
+    const details = el('details', undefined, 'research-row');
+    details.append(el('summary', 'Latest development and next steps'));
+    if (update) details.append(el('p', (update.date ?? '') + ' · ' + update.summary), citation(update));
+    else if (source?.date) details.append(el('p', (source.dateLabel ?? 'Source date') + ' · ' + source.date));
+    if (item.next) details.append(el('p', 'Next step · ' + item.next));
+    if (source) details.append(citation(source));
+    row.append(details);
+    return row;
+  }));
+}
+byId('network').addEventListener('change', renderDefenses);
+
 const communityDay = byId('community-day');
+const communityCanvas = byId('community-canvas');
+let trend = [];
+function repaintCommunity() {
+  if (!byId('community-trend').hidden) drawCommunityTrend(communityCanvas, trend, communityDay.value);
+}
+new ResizeObserver(repaintCommunity).observe(communityCanvas);
 function renderCommunity() {
   const data = current?.community;
   const isDemo = current?.mode === 'fixture' && Boolean(current.demo);
@@ -124,6 +167,13 @@ function renderCommunity() {
   }));
   if (days.some(entry => entry.day === previous)) communityDay.value = previous;
   renderCommunityBars(days);
+  trend = days.toReversed();
+  byId('community-trend').hidden = trend.filter(entry => entry.outlook).length < 2;
+  const selected = days.find(entry => entry.day === communityDay.value);
+  byId('community-trend-text').textContent = selected?.outlook
+    ? selected.day + ' · ' + questions[0].options.map((label, index) => label + ' ' + Math.round(selected.outlook[index] / selected.accounts * 100) + '%').join(' · ')
+    : 'The selected day has no published distribution.';
+  repaintCommunity();
 }
 function renderCommunityBars(days) {
   const data = current?.community;
@@ -141,6 +191,9 @@ function renderCommunityBars(days) {
     results.append(el('p', 'Distribution withheld for small groups.', 'muted'));
     return;
   }
+  const lead = Math.max(...entry.outlook);
+  const tied = entry.outlook.filter(count => count === lead).length > 1;
+  results.prepend(el('p', tied ? 'Opinions are tied' : 'Leading outlook · ' + questions[0].options[entry.outlook.indexOf(lead)], 'community-verdict'));
   const list = el('div', undefined, 'poll');
   entry.outlook.forEach((count, index) => {
     const label = questions[0].options[index];
@@ -178,7 +231,16 @@ function renderCommunityBars(days) {
 }
 communityDay.addEventListener('change', renderCommunity);
 
-document.querySelector('a[href="#methodology"]').addEventListener('click', () => { byId('methodology').open = true; });
+document.querySelectorAll('[data-open]').forEach(anchor => anchor.addEventListener('click', () => {
+  const target = document.getElementById(anchor.hash.slice(1));
+  if (target instanceof HTMLDetailsElement) target.open = true;
+}));
+const navLinks = [...document.querySelectorAll('nav a')];
+for (const anchor of navLinks) anchor.addEventListener('click', () => {
+  for (const item of navLinks) item.removeAttribute('aria-current');
+  anchor.setAttribute('aria-current', 'location');
+  if (anchor.hash === '#explore') byId('future').click();
+});
 
 async function dataFrom(path) {
   const response = await fetch(path, { signal: AbortSignal.timeout(settings.requestTimeoutMs) });
@@ -243,10 +305,9 @@ async function refresh() {
       current = release;
     }
     manifest = result;
-    notice.hidden = result.mode === 'live';
+    notice.hidden = result.mode !== 'unpublished';
     byId('demo-tag').hidden = result.mode !== 'fixture';
-    notice.textContent = result.mode === 'fixture' ? 'Simulated history, network readings and community votes.' :
-      'The first scheduled collection is pending. Curated evidence remains available below.';
+    notice.textContent = 'The first scheduled collection is pending. Curated evidence remains available below.';
     byId('last-update').textContent = result.lastPublished ? 'Published ' + formatDate(result.lastPublished) : 'Awaiting first publication';
     byId('next-update').textContent = 'Scheduled ' + formatDate(result.nextScheduled);
     if (updated) {
@@ -263,6 +324,7 @@ async function refresh() {
   } finally { polling = false; }
 }
 
+refreshTheme();
 updateRace();
 renderEvidence();
 renderCommunity();

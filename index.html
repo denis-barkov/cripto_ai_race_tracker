@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore the race between quantum computing and blockchain defenses.">
+  <meta name="theme-color" content="#090b10">
+  <meta name="description" content="Explore how AI and quantum computing could change blockchain security.">
   <title>The Crypto Race · AI vs Blockchain</title>
   <link rel="stylesheet" href="/design/tokens.css">
   <link rel="stylesheet" href="/site/style.css">
@@ -13,105 +14,124 @@
   <a class="skip" href="#race">Skip to the race</a>
   <header class="topbar">
     <div class="shell nav-row">
-      <a class="brand" href="#race"><span class="brand-mark" aria-hidden="true">↗</span> The Crypto Race</a>
-      <nav aria-label="Sections"><a href="#race">The Race</a><a href="#explore">Explore</a><a href="#defenses">Defenses</a><a href="#community">Community</a><a href="#evidence">Evidence</a></nav>
-      <button class="theme" id="theme" type="button" aria-label="Switch color theme">◐</button>
+      <a class="brand" href="#race"><span class="brand-mark" aria-hidden="true">⌁</span> The Crypto Race</a>
+      <nav aria-label="Sections"><a href="#race" aria-current="location">Race</a><a href="#explore">Explore</a><a href="#defenses">Defenses</a><a href="#community">Community</a><a href="#evidence">Evidence</a></nav>
+      <button class="theme" id="theme" type="button" aria-label="Switch to light theme">☼</button>
     </div>
   </header>
   <main class="shell" id="race" tabindex="-1">
-    <section aria-labelledby="hero-title" class="hero">
+    <section class="hero" aria-labelledby="hero-title">
       <div>
-        <p class="eyebrow">AI VS BLOCKCHAIN <span id="demo-tag" class="tag" hidden>LOCAL DEMO</span></p>
-        <h1 id="hero-title">The security race<span>.</span></h1>
-        <p class="intro">Can blockchains evolve faster than the threats they face?</p>
+        <div class="hero-meta"><span class="overline">Blockchain security observatory</span><span id="demo-tag" class="tag" hidden>Simulated data</span></div>
+        <h1 id="hero-title"><span>AI</span> vs. Blockchain<span class="period">.</span></h1>
+        <p>Track what quantum computing and AI research could mean for blockchain security.</p>
       </div>
       <details class="refresh">
-        <summary><span>Next update</span><strong class="countdown" id="countdown">Loading…</strong></summary>
+        <summary><span>Next scheduled update</span><strong id="countdown">Loading…</strong></summary>
         <p id="last-update">Checking for a published snapshot</p><p id="next-update"></p>
       </details>
     </section>
     <p class="banner" id="notice" role="status" hidden></p>
     <section class="race-panel" aria-labelledby="mechanism">
-      <div class="race-head">
+      <header class="race-head">
         <div class="network-group">
           <span class="coin" id="coin" aria-hidden="true">₿</span>
           <div><label for="network" class="visually-hidden">Network</label><select id="network"><option value="bitcoin">Bitcoin · BTC</option><option value="ethereum">Ethereum · ETH</option></select><h2 id="mechanism">Bitcoin transaction signatures</h2></div>
         </div>
-        <div class="segmented" aria-label="Chart mode">
+        <div class="segmented mode-switch" aria-label="Chart mode">
           <button type="button" id="observed" aria-pressed="true">Observed history</button>
           <button type="button" id="future" aria-pressed="false">Future scenarios</button>
         </div>
-      </div>
-      <p class="compact-verdict" id="compact-verdict" aria-hidden="true"></p>
+      </header>
+      <div class="compact-verdict" id="compact-verdict" aria-hidden="true"><span id="compact-assessment"></span><canvas id="compact-chart" hidden></canvas><strong id="compact-outcome"></strong></div>
       <div class="race-body">
         <div class="chart-column">
           <div class="chart-toolbar">
-            <p class="chart-caption" id="chart-text">Compatible resource measurements over time</p>
+            <div><h3>Signature resource gap</h3><p class="chart-caption" id="chart-text">Compatible resource measurements over time</p></div>
             <div class="segmented compact" id="range-group" aria-label="History range" hidden>
               <button type="button" data-range="6" aria-pressed="false">6M</button>
               <button type="button" data-range="12" aria-pressed="true">1Y</button>
             </div>
-            <div class="segmented compact" id="preset-group" aria-label="Scenario pace" hidden>
-              <button type="button" data-pace="gradual" aria-pressed="false">Gradual</button>
-              <button type="button" data-pace="reference" aria-pressed="true">Reference</button>
-              <button type="button" data-pace="rapid" aria-pressed="false">Rapid</button>
-            </div>
           </div>
+          <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum capability</span><span><i class="line-key defense"></i> Estimated attack requirement</span><span id="envelope-key" hidden><i class="line-key band"></i> Scenario range</span></div>
           <div class="chart-frame">
-            <div id="empty-chart" class="empty-chart"><span aria-hidden="true">∿</span><strong>Comparable measurements unavailable</strong><button class="button-link" type="button" id="show-future">Explore future scenarios ↗</button></div>
-            <canvas id="race-canvas" height="320" role="img" aria-label="Resource comparison chart" aria-describedby="chart-text" hidden></canvas>
+            <div id="empty-chart" class="empty-chart"><span aria-hidden="true">⌁</span><strong>Comparable measurements unavailable</strong><p>Explore a hypothetical scenario or inspect the published research below.</p><button class="button-link" type="button" id="show-future">Explore future scenarios ↗</button></div>
+            <canvas id="race-canvas" height="330" role="img" aria-label="Resource comparison chart" aria-describedby="chart-text chart-readout" hidden></canvas>
           </div>
-          <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum capability</span><span><i class="line-key defense"></i> Resource requirement</span></div>
-          <div class="scrubber" id="scrubber" hidden>
-            <label for="chart-point">Inspect date</label><input id="chart-point" type="range" min="0" max="1" step="1" value="1">
+          <div class="timeline" id="scrubber" hidden>
+            <div><label for="chart-point" id="point-label">Inspect date</label><input id="chart-point" type="range" min="0" max="1" step="1" value="1"><label for="chart-date" class="visually-hidden">Chart date or year</label><select id="chart-date"></select></div>
+            <div id="chart-readout" class="readout"><span id="readout-date"></span><span><i class="line-key ability"></i> Capability <strong id="readout-capability"></strong></span><span><i class="line-key defense"></i> Requirement <strong id="readout-threshold"></strong></span></div>
           </div>
           <div class="milestones" id="milestones" aria-label="Chart milestones"></div>
+          <div class="chart-links"><a href="#research-basis" data-open>Research basis ↗</a><a href="#methodology" data-open>Chart methodology ↗</a></div>
         </div>
-        <aside class="verdict">
-          <p class="eyebrow" id="verdict-kicker">PUBLIC EVIDENCE VERDICT</p>
-          <h3 id="verdict-title">Insufficient evidence</h3>
-          <p id="explanation"></p>
-          <div id="chart-readout" class="readout" hidden>
-            <p id="readout-date"></p>
-            <div><span><i class="line-key ability"></i> Capability</span><strong id="readout-capability"></strong></div>
-            <div><span><i class="line-key defense"></i> Requirement</span><strong id="readout-threshold"></strong></div>
+        <aside class="workspace" id="explore" aria-labelledby="explore-title">
+          <div class="assessment">
+            <p class="overline" id="verdict-kicker">Public evidence</p><h3 id="verdict-title">Insufficient evidence</h3>
+            <p id="explanation"></p><p id="evidence-date" class="muted"></p>
           </div>
-          <p id="evidence-date" class="muted"></p>
-          <a class="subtle-link" href="#methodology">Methodology ↗</a>
+          <div class="workspace-heading"><div><p class="overline">Hypothetical model</p><h2 id="explore-title">Explore a scenario</h2></div><button class="button-link" id="reset-scenario" type="button">Reset</button></div>
+          <div class="segmented presets" id="preset-group" aria-label="Scenario preset">
+            <button type="button" data-pace="gradual" aria-pressed="false">Gradual</button>
+            <button type="button" data-pace="reference" aria-pressed="true">Reference</button>
+            <button type="button" data-pace="rapid" aria-pressed="false">Rapid</button>
+            <button type="button" data-pace="custom" aria-pressed="false">Custom</button>
+          </div>
+          <div class="inline-controls" id="scenario-controls">
+            <div class="sim-control quantum"><label for="quick-growth">Quantum development <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="60" step="1"></div>
+            <div class="sim-control ai"><label for="quick-reduction">Algorithmic improvement <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25" aria-describedby="ai-hint"><small id="ai-hint">Assumed resource reduction from research, including AI-assisted work.</small></div>
+            <div class="sim-control defense"><label for="quick-activation">Protection activation <output id="activation-output" for="quick-activation"></output></label><input id="quick-activation" type="range" min="0" max="20" step=".5"></div>
+            <div class="sim-control defense"><label for="quick-migration">Migration duration <output id="migration-output" for="quick-migration"></output></label><input id="quick-migration" type="range" min="1" max="20" step=".5"></div>
+            <details class="disclosure advanced" id="advanced">
+              <summary>Advanced assumptions</summary>
+              <div class="numeric-controls">
+                <label for="quick-initial">Starting capability</label><input id="quick-initial" type="number" min="1" max="10000" step="1" required>
+                <label for="quick-requirement">Starting attack requirement</label><input id="quick-requirement" type="number" min="1" max="10000" step="1" required>
+                <label for="quick-horizon">Horizon in years</label><input id="quick-horizon" type="number" min="1" max="50" step="1" required>
+              </div>
+            </details>
+          </div>
+          <div class="outcome" id="scenario-result">
+            <p class="overline">Modeled crossover</p><strong id="quick-result"></strong>
+            <p id="scenario-explanation"></p>
+            <div class="adoption"><label for="adoption-meter" id="adoption-label">Scenario migration</label><strong id="adoption-value"></strong><meter id="adoption-meter" min="0" max="100" value="0"></meter></div>
+            <canvas id="adoption-chart" role="img" aria-label="Hypothetical migration from start to horizon" aria-describedby="adoption-label adoption-value" hidden></canvas>
+          </div>
         </aside>
-      </div>
-    </section>
-    <section class="panel section simulator" id="explore" aria-labelledby="explore-title">
-      <div class="section-heading"><div><p class="eyebrow">SCENARIO LAB</p><h2 id="explore-title">Explore the future</h2></div><button type="button" id="open-wizard" class="primary">Guided simulator ↗</button></div>
-      <div class="sim-grid">
-        <div class="sim-control"><label for="quick-growth">Annual capability growth <output id="growth-output"></output></label><input id="quick-growth" type="range" min="0" max="60" value="25" step="1"></div>
-        <div class="sim-control"><label for="quick-reduction">Resource improvement <output id="reduction-output"></output></label><input id="quick-reduction" type="range" min="1" max="4" value="2" step=".25"></div>
-        <div class="sim-result"><span>Modeled crossover</span><strong id="quick-result"></strong><button class="button-link" id="quick-chart" type="button">View on chart ↑</button></div>
       </div>
     </section>
     <div class="dashboard-row">
       <section class="panel section" id="defenses" aria-labelledby="defenses-title">
-        <div class="section-heading"><h2 id="defenses-title">Blockchain defenses</h2></div>
+        <header class="section-heading"><div><p class="overline">Protection roadmap</p><h2 id="defenses-title">Blockchain defenses</h2></div><strong id="defense-network" class="network-label">Bitcoin</strong></header>
         <div id="defense-cards"></div>
         <details class="disclosure"><summary>Bitcoin network context</summary><div id="metrics" class="metric-grid"></div></details>
       </section>
       <section class="panel section" id="community" aria-labelledby="community-title">
-        <div class="section-heading"><h2 id="community-title">Community pulse</h2></div>
+        <header class="section-heading"><div><p class="overline">Public sentiment</p><h2 id="community-title">Community pulse</h2></div><a id="form-link" class="primary" target="_blank" rel="noopener noreferrer" hidden>Share today’s opinion ↗</a><span id="form-unavailable" class="tag">Survey unavailable</span></header>
         <div class="community-head">
           <span>Who will be ahead by 2035?</span>
           <label for="community-day" class="visually-hidden">Community day</label><select id="community-day" hidden></select>
         </div>
         <div id="community-results"></div>
-        <a id="form-link" class="primary" target="_blank" rel="noopener noreferrer" hidden>Share your opinion ↗</a>
-        <span id="form-unavailable" class="muted">Survey unavailable</span>
-        <details class="disclosure"><summary>Privacy and counting</summary><p>Google Forms verifies accounts. The latest valid opinion per account counts each UTC day. Small groups are suppressed.</p></details>
+        <figure id="community-trend" hidden>
+          <figcaption>Outlook over time</figcaption>
+          <canvas id="community-canvas" role="img" aria-describedby="community-trend-text" aria-label="Daily opinion shares"></canvas>
+          <p id="community-trend-text"></p>
+        </figure>
+        <details class="disclosure"><summary>How participation is counted</summary><p>Google Forms verifies accounts. The latest valid opinion per account counts each UTC day. Small groups are suppressed. Opinions are tracked separately from the security assessment.</p></details>
       </section>
     </div>
     <section class="panel section evidence" id="evidence" aria-labelledby="evidence-title">
-      <div class="section-heading"><h2 id="evidence-title">Evidence &amp; intelligence</h2></div>
+      <header class="section-heading"><div><p class="overline">Sources and assumptions</p><h2 id="evidence-title">Evidence &amp; intelligence</h2></div></header>
+      <div class="evidence-themes" id="research-basis"></div>
       <details class="disclosure" id="evidence-library"><summary>Research milestones and primary sources</summary><div id="evidence-cards"></div></details>
       <details class="disclosure"><summary>Source health and recent findings</summary><p id="source-counts"></p><ul id="sources"></ul><ul id="findings"></ul></details>
-      <details class="disclosure" id="methodology"><summary>How this is calculated</summary><p>The technical comparison requires a matched workload and hardware assumptions, including gate budget, reliability and runtime. Live data stays unavailable when those conditions cannot be checked.</p><p>Demo history uses invented, normalized resources. In future scenarios capability compounds annually, and the requirement falls by the assumed factor across the 15-year horizon. The crossover means one modeled requirement is met. Migration is modeled separately.</p></details>
+      <details class="disclosure" id="methodology"><summary>Chart and scenario methodology</summary>
+        <p>Comparing the two lines requires a matched workload, hardware assumptions, gate budget, reliability, and runtime. Those conditions cannot currently be checked for the published evidence. Demo history uses simulated, normalized values.</p>
+        <p>In a scenario, quantum capability grows at the chosen annual rate. Algorithmic improvement reduces the estimated resources required by the end of the horizon. A crossover meets one modeled resource requirement. Protection activation and migration determine the separate share of legacy usage.</p>
+        <p>AI-assisted cryptanalysis can change resource estimates when substantiated by research. Automated headlines are discovery leads. Optional AI review is private and supplies no observations or scenario values.</p>
+        <p id="methodology-citations"></p>
+      </details>
       <details class="disclosure" id="archive"><summary>Snapshot archive and downloads</summary>
         <p id="archive-empty">No releases archived yet.</p>
         <div id="archive-controls" hidden><label for="archive-select">Snapshot</label> <select id="archive-select"></select> <a id="snapshot-download" download>Download snapshot JSON</a><p id="snapshot-summary" role="status"></p></div>
@@ -120,11 +140,5 @@
     </section>
   </main>
   <footer class="shell footer"><span>The Crypto Race</span><a href="#race">Back to top ↑</a></footer>
-  <dialog id="wizard" aria-labelledby="wizard-title">
-    <div class="dialog-head"><div><p class="eyebrow" id="step-label"></p><h2 id="wizard-title"></h2></div><button type="button" id="close-wizard" class="theme" aria-label="Close simulator">×</button></div>
-    <div id="wizard-body"></div>
-    <canvas id="wizard-chart" role="img" aria-label="Your hypothetical capability and resource requirement over time" hidden></canvas>
-    <div class="dialog-actions"><button type="button" id="reset-wizard">Reset</button><div><button type="button" id="back-wizard">Back</button><button type="button" id="next-wizard" class="primary">Continue</button></div></div>
-  </dialog>
 </body>
 </html>

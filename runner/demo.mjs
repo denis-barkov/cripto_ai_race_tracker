@@ -21,6 +21,7 @@ export function demoSnapshot(slot) {
     ],
     community: {
       status: 'published', day: isoDay(day), accounts: 524, formUrl: null, submissions: 562,
+      participation: { newAccounts: 189, returning: 335 }, changes: { matched: 280, changed: 36 },
       distributions: [[288, 157, 79], null, null],
       history: [[261, 168, 83], [258, 165, 79], [234, 159, 82], [227, 158, 81], [234, 151, 75], [212, 150, 77]]
         .map((outlook, index) => ({ day: isoDay(day - (index + 1) * dayMs), accounts: outlook.reduce((sum, value) => sum + value, 0), outlook })),

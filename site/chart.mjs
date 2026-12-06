@@ -1,4 +1,4 @@
-export function drawRace(canvas, { past = [], projection = [], envelope = [], milestones = [], selected = null, crossing = null }) {
+export function drawRace(canvas, { past = [], projection = [], envelope = [], milestones = [], selected = null, crossing = null, tooltip = false, compact = false }) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (canvas.hidden || !width || !height) return null;
@@ -11,10 +11,10 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
   ctx.scale(dpr, dpr);
   const css = getComputedStyle(canvas);
   const color = name => css.getPropertyValue(name).trim();
-  const left = width < 420 ? 44 : 55;
-  const right = width - 20;
-  const top = 22;
-  const bottom = height - 36;
+  const left = compact ? 3 : width < 420 ? 44 : 55;
+  const right = width - (compact ? 3 : 20);
+  const top = compact ? 2 : 22;
+  const bottom = height - (compact ? 2 : 36);
   const start = points[0].year;
   const end = points.at(-1).year;
   const projected = projection.length > 0;
@@ -32,11 +32,11 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
   const x = year => left + (year - start) / (end - start || 1) * (right - left);
   const y = value => bottom - (projected ? (Math.log10(value) - lower) / (upper - lower) : value / ceiling) * (bottom - top);
 
-  ctx.font = '11px system-ui';
+  ctx.font = '11px Inter Variable, system-ui';
   ctx.fillStyle = color('--muted');
   ctx.strokeStyle = color('--line');
   const number = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
-  for (const value of ticks) {
+  for (const value of compact ? [] : ticks) {
     const row = y(value);
     ctx.beginPath();
     ctx.moveTo(left, row);
@@ -50,7 +50,7 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
     { year: 0, label: 'Now' }, { year: end / 2, label: '+' + Math.round(end / 2) + 'y' }, { year: end, label: '+' + end + 'y' },
   ] : [...new Set([0, Math.floor((past.length - 1) / 3), Math.floor((past.length - 1) * 2 / 3), past.length - 1])]
     .map(index => ({ year: past[index].year, label: past[index].label }));
-  for (const mark of tickLabels) ctx.fillText(mark.label, Math.min(right - 12, Math.max(left + 4, x(mark.year))), bottom + 23);
+  if (!compact) for (const mark of tickLabels) ctx.fillText(mark.label, Math.min(right - 12, Math.max(left + 4, x(mark.year))), bottom + 23);
 
   function line(data, field, paint, dash = [], opacity = 1) {
     if (!data.length) return;
@@ -60,7 +60,7 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
       else ctx.moveTo(x(point.year), y(point[field]));
     });
     ctx.strokeStyle = color(paint);
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = compact ? 1.3 : 2.5;
     ctx.setLineDash(dash);
     ctx.globalAlpha = opacity;
     ctx.stroke();
@@ -80,7 +80,10 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
     for (const point of [...lower].reverse()) ctx.lineTo(x(point.year), y(point.capability));
     ctx.closePath();
     ctx.globalAlpha = opacity;
-    ctx.fillStyle = color('--capability');
+    const fill = ctx.createLinearGradient(0, top, 0, bottom);
+    fill.addColorStop(0, color('--capability'));
+    fill.addColorStop(1, 'transparent');
+    ctx.fillStyle = fill;
     ctx.fill();
     ctx.restore();
   }
@@ -88,13 +91,15 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
   const isFuture = projection.length > 0;
   if (isFuture) {
     region(envelope[1] ?? [], envelope[0] ?? [], .13);
-    ctx.strokeStyle = color('--muted');
-    ctx.setLineDash([3, 4]);
-    ctx.beginPath();
-    ctx.moveTo(x(0), top);
-    ctx.lineTo(x(0), bottom);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    if (!compact) {
+      ctx.strokeStyle = color('--muted');
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x(0), top);
+      ctx.lineTo(x(0), bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
   } else {
     region(past, past.map(point => ({ ...point, capability: 0 })), .09);
   }
@@ -141,6 +146,59 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
     ctx.setLineDash([]);
     dot(selected, 'capability', '--capability');
     dot(selected, 'threshold', '--threshold', true);
+    if (tooltip) {
+      const label = number.format(selected.capability) + '  /  ' + number.format(selected.threshold);
+      const boxWidth = ctx.measureText(label).width + 18;
+      const boxX = Math.max(left, Math.min(right - boxWidth, x(selected.year) + 9));
+      const boxY = Math.max(top - 10, Math.min(bottom - 23, y(Math.max(selected.capability, selected.threshold)) - 30));
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxWidth, 23, 5);
+      ctx.fillStyle = color('--interactive');
+      ctx.strokeStyle = color('--line');
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = color('--ink');
+      ctx.fillText(label, boxX + boxWidth / 2, boxY + 15);
+    }
   }
   return { x, points: isFuture ? projection : past };
+}
+
+export function drawAdoption(canvas, { scenario, selected, adoption, finalShare }) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!width || !height) return;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  const css = getComputedStyle(canvas);
+  const color = name => css.getPropertyValue(name).trim();
+  const x = year => 5 + year / scenario.horizon * (width - 11);
+  const y = share => height - 16 - share * (height - 20);
+  const activation = Math.min(scenario.activation, scenario.horizon);
+  const completion = Math.min(scenario.activation + scenario.migration, scenario.horizon);
+  ctx.strokeStyle = color('--line');
+  ctx.beginPath();
+  ctx.moveTo(x(0), y(0));
+  ctx.lineTo(x(scenario.horizon), y(0));
+  ctx.stroke();
+  ctx.strokeStyle = color('--threshold');
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(x(0), y(0));
+  ctx.lineTo(x(activation), y(0));
+  ctx.lineTo(x(completion), y(finalShare));
+  ctx.lineTo(x(scenario.horizon), y(finalShare));
+  ctx.stroke();
+  ctx.fillStyle = color('--threshold');
+  ctx.beginPath();
+  ctx.arc(x(selected), y(adoption), 2.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = '9px system-ui';
+  ctx.fillStyle = color('--muted');
+  ctx.fillText('Now', x(0), height - 2);
+  ctx.textAlign = 'right';
+  ctx.fillText('+' + scenario.horizon + 'y', x(scenario.horizon), height - 2);
 }

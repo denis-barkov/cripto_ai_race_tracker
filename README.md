@@ -6,9 +6,9 @@ The Crypto Race tracks how advances in AI and quantum computing are changing the
 
 Follow verified findings and historical trends, explore future projections, test your assumptions in an interactive simulator, and see what the community expects. Each view shows the evidence behind it and where the data is still missing.
 
-## Local beta · 0.0.3v
+## Local beta · 0.1.2v
 
-The browser UI uses standard HTML, CSS, JavaScript and Canvas. Vite builds the static files, and Cloudflare Workers Static Assets serves them without a request handler. A separate private Node.js runner handles collection and publication.
+The browser UI uses standard HTML, CSS, JavaScript and Canvas. Inter is served locally with its [font license](site/static/fonts/OFL-Inter.txt). Vite builds the static files, and Cloudflare Workers Static Assets serves them without a request handler. A separate private Node.js runner handles collection and publication.
 
 Use Node.js 24.22 or another release supported by the pinned Cloudflare CLI (`^22.23.0`, `^24.22.0`, or `^26.12.0`) and npm.
 
@@ -18,9 +18,9 @@ make demo
 make preview
 ```
 
-Open `http://127.0.0.1:4173`. `make demo` builds a local release with a year of simulated Bitcoin and Ethereum resource readings, chart milestones, and a week of sample community votes. Change the network, scrub the chart, compare scenario paces, or use the sliders and guided simulator. `make cron` fetches public sources and switches the local bundle back to live data. Demo releases stay in a separate local directory and are excluded from production builds. Restart `make preview` after rebuilding to load new assets. Use `make check`, `make test` and `make test-browser` for verification. The browser checks use installed Chrome by default.
+Open `http://127.0.0.1:4173`. `make demo` builds a local release with a year of simulated Bitcoin and Ethereum resource readings, chart milestones, and a week of sample community votes. Change the network or scrub the chart, then adjust quantum growth, algorithmic improvement, protection activation and migration directly beside the plot. Open Advanced assumptions to change the starting resources or the horizon. `make cron` fetches public sources and switches the local bundle back to live data. Demo releases stay in a separate local directory and are excluded from production builds. Restart `make preview` after rebuilding to load new assets. Use `make check`, `make test` and `make test-browser` for verification. The browser checks use installed Chrome by default.
 
-With the preview running, `make test-browser` saves the latest passing Chrome screenshots to the Git-ignored `.local/screenshots/` folder. The set covers the desktop and mobile dashboards, future scenarios, the guided simulator result, and the defenses and community panels. Run `RACE_SCREENSHOTS=0 make test-browser` to skip capture.
+With the preview running, `make test-browser` saves the latest passing Chrome screenshots to the Git-ignored `.local/screenshots/` folder. The set covers the desktop and mobile dashboard in both themes, active scenario controls, and the defenses and community panels. Run `RACE_SCREENSHOTS=0 make test-browser` to skip capture.
 
 Only `local` and `prod` environments exist. Setup copies missing `.env`, `.env.local`, and `.env.prod` files without overwriting them. The runner reads `.env` first and then the selected layer. Ambient variables do not override project settings. Add shared Google credentials and optional OpenAI credentials to the ignored root `.env`. Put the Cloudflare account and deployment token in the production-only layer. See the [operations guide](doc/operations.md) for exact credential setup and the Cloudflare publishing workflow.
 
@@ -37,7 +37,7 @@ The proposal and diagrams are the original planning inputs. The beta and operati
 
 The public website is a responsive **static frontend only**. It contains the current published state, historical observations, forecasts, source references, methodology and aggregate community results as public static assets. Anyone may read or download these public data files. No public application API, persistent application server, custom authentication, visitor-facing database or visitor-triggered AI processing is required.
 
-All ordinary interactions (tabs, charts, filters, theme, countdown, calculator and wizard) execute locally in the browser. They do not submit data to our system. **Google Forms is the sole public input channel** for opinions, feedback and research links. Do not add custom contact forms, comment systems, audio uploads or hidden submission endpoints. A modern invitation links to the actual Google Form; its native styling is outside our control.
+All ordinary interactions (tabs, charts, filters, theme, countdown and simulator) execute locally in the browser. They do not submit data to our system. **Google Forms is the sole public input channel** for opinions, feedback and research links. Do not add custom contact forms, comment systems, audio uploads or hidden submission endpoints. A modern invitation links to the actual Google Form; its native styling is outside our control.
 
 A private scheduled runner is the only project-controlled processing layer. It retrieves public sources and private survey responses, validates data, calculates indicators, optionally uses AI to interpret evidence, and publishes a new static release. Default cadence: every 12 hours UTC, configurable later. The runner has no visitor-facing endpoint.
 
@@ -54,7 +54,7 @@ Public does not mean unlicensed: publish normalized facts, permitted excerpts an
 
 ## User experience
 
-One page, five anchor sections: The Race, Explore the Future, Blockchain Defenses, Community Pulse, Evidence & Intelligence. Observed history is the default chart mode; future scenarios are separate, with a faint optional preview beyond today. Provide a single wizard with quick and advanced controls. Keep network price and activity in a compact expandable context panel. Modern light/dark themes, accessible animation, keyboard support and reduced-motion settings are required. The countdown must show the scheduled update, not imply guaranteed publication.
+The Race and Explore share one chart workspace. Observed history opens by default. Editing any scenario assumption switches the chart to the hypothetical projection and updates the crossover and migration readouts. Controls run in the browser. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The countdown displays the next scheduled update, with the last successful publication in its details.
 
 ## Cloudflare: free-tier protection policy
 
@@ -94,7 +94,7 @@ Prefer keyless RSS, public APIs and repositories; manually configure only necess
 - [ ] Google Forms is the only external input; verified account deduplication allows daily changes.
 - [ ] Public files and build artifacts contain no credentials, emails, account hashes or raw responses.
 - [ ] Observed and forecast chart modes are clearly distinct; formulas and source dates are inspectable.
-- [ ] Wizard runs locally and handles insufficient evidence without invented results.
+- [ ] The inline simulator runs locally and labels all hypothetical inputs and outcomes.
 - [ ] Countdown and published manifest agree with configurable schedule; failed run preserves last good data.
 - [ ] Cloudflare free-plan entitlements and actual rules are verified; no paid features enabled.
 - [ ] Cache and security settings preserve normal access, public downloads and fresh releases.

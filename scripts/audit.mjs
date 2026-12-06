@@ -9,7 +9,7 @@ const root = join(workerRoot, 'assets');
 const values = await loadEnvironment(environment);
 const privateKeys = [...googleKeys.filter(key => key !== 'GOOGLE_FORM_URL'), 'OPENAI_API_KEY', 'CLOUDFLARE_API_TOKEN'];
 const secrets = privateKeys.filter(key => values[key]?.length >= 8).map(key => values[key]);
-const publicPaths = /^(?:index\.html|404\.html|robots\.txt|_headers|data\/manifest\.json|data\/releases\/[a-f\d]{24}\.json|assets\/[\w.-]+\.(?:js|css))$/;
+const publicPaths = /^(?:index\.html|404\.html|robots\.txt|fonts\/OFL-Inter\.txt|_headers|data\/manifest\.json|data\/releases\/[a-f\d]{24}\.json|assets\/[\w.-]+\.(?:js|css)|assets\/inter-latin-wght-normal-[\w-]+\.woff2)$/;
 const files = (await readdir(root, { recursive: true, withFileTypes: true })).filter(entry => !entry.isDirectory());
 for (const entry of files) {
   const file = join(entry.parentPath, entry.name);

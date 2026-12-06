@@ -170,7 +170,7 @@ test('environment layering ignores ambient values and validates public links', a
 test('correction entries append without rewriting the original snapshot', async t => {
   const root = await mkdtemp(join(tmpdir(), 'crypto-race-corrections-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const options = { root, mode: 'live', now, time: () => now, fetcher: async () => Response.json(900000),
+  const options = { root, mode: 'live', now, time: () => now, correctionEntries: [], fetcher: async () => Response.json(900000),
     registry: [{ id: 'height', type: 'height', endpoint: 'https://example.test/height', enabled: true }] };
   const original = await publish(options);
   const entry = { id: 'bip-date-1', date: '2026-12-05', evidenceId: 'bip-360', previous: 'Earlier date', reason: 'Verified the primary source date' };

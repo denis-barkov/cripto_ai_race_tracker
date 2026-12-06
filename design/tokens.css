@@ -1,36 +1,45 @@
+@font-face { font-family: "Inter Variable"; src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
 :root {
-  color-scheme: light dark;
-  --bg: #f5f5f0;
-  --surface: #fffefa;
-  --subtle: #f1f0e8;
-  --ink: #24231f;
-  --muted: #625f55;
-  --line: #dfddd1;
-  --brand: #a13d14;
-  --brand-fill: #b24318;
-  --brand-text: #fffdf8;
-  --accent-bg: #f8e7d7;
-  --capability: #b84b1d;
-  --threshold: #26736c;
-  --shadow: 0 7px 24px #2d261308;
-  --text: "Avenir Next", "Segoe UI", system-ui, sans-serif;
-  --mono: "SFMono-Regular", Consolas, monospace;
-  --radius: .85rem;
-  --width: 75rem;
-  --speed: 160ms;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #171915; --surface: #20231d; --subtle: #292c25; --ink: #f1efe5; --muted: #bcbaad;
-    --line: #42443a; --brand: #ffac78; --brand-fill: #ffae7e; --brand-text: #24150d;
-    --accent-bg: #3c2a21; --capability: #ffa56b; --threshold: #88d0c0; --shadow: 0 7px 24px #0003;
-  }
-}
-:root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #171915; --surface: #20231d; --subtle: #292c25; --ink: #f1efe5; --muted: #bcbaad;
-  --line: #42443a; --brand: #ffac78; --brand-fill: #ffae7e; --brand-text: #24150d;
-  --accent-bg: #3c2a21; --capability: #ffa56b; --threshold: #88d0c0; --shadow: 0 7px 24px #0003;
+  --bg: #090b10;
+  --surface: #10151e;
+  --subtle: #161d29;
+  --interactive: #1e2838;
+  --ink: #f0f4fb;
+  --muted: #a1aec1;
+  --line: #273348;
+  --brand: #fbbf5c;
+  --brand-fill: #fbbf5c;
+  --brand-text: #181006;
+  --accent-bg: #322718;
+  --capability: #ff8b9f;
+  --threshold: #64dfb4;
+  --quantum: #69ccfc;
+  --ai: #bdadff;
+  --glow: #14253d;
+  --text: "Inter Variable", system-ui, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --radius: .75rem;
+  --width: 77rem;
+  --speed: 180ms;
 }
-:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #edf2f8;
+  --surface: #fff;
+  --subtle: #f0f4fa;
+  --interactive: #e6eef8;
+  --ink: #172238;
+  --muted: #4f6177;
+  --line: #cfdae9;
+  --brand: #825009;
+  --brand-fill: #98600e;
+  --brand-text: #fff;
+  --accent-bg: #f7ebd6;
+  --capability: #b42e54;
+  --threshold: #0c7759;
+  --quantum: #0c6891;
+  --ai: #5f48a8;
+  --glow: #e1ebf9;
+}
