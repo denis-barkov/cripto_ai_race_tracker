@@ -6,7 +6,7 @@ The Crypto Race tracks how advances in AI and quantum computing are changing the
 
 Follow verified findings and historical trends, explore future projections, test your assumptions in an interactive simulator, and see what the community expects. Each view shows the evidence behind it and where the data is still missing.
 
-## Local beta · 0.0.2v
+## Local beta · 0.0.3v
 
 The browser UI uses standard HTML, CSS, JavaScript and Canvas. Vite builds the static files, and Cloudflare Workers Static Assets serves them without a request handler. A separate private Node.js runner handles collection and publication.
 
@@ -19,6 +19,8 @@ make preview
 ```
 
 Open `http://127.0.0.1:4173`. `make demo` builds a local release with a year of simulated Bitcoin and Ethereum resource readings, chart milestones, and a week of sample community votes. Change the network, scrub the chart, compare scenario paces, or use the sliders and guided simulator. `make cron` fetches public sources and switches the local bundle back to live data. Demo releases stay in a separate local directory and are excluded from production builds. Restart `make preview` after rebuilding to load new assets. Use `make check`, `make test` and `make test-browser` for verification. The browser checks use installed Chrome by default.
+
+With the preview running, `make test-browser` saves the latest passing Chrome screenshots to the Git-ignored `.local/screenshots/` folder. The set covers the desktop and mobile dashboards, future scenarios, the guided simulator result, and the defenses and community panels. Run `RACE_SCREENSHOTS=0 make test-browser` to skip capture.
 
 Only `local` and `prod` environments exist. Setup copies missing `.env`, `.env.local`, and `.env.prod` files without overwriting them. The runner reads `.env` first and then the selected layer. Ambient variables do not override project settings. Add shared Google credentials and optional OpenAI credentials to the ignored root `.env`. Put the Cloudflare account and deployment token in the production-only layer. See the [operations guide](doc/operations.md) for exact credential setup and the Cloudflare publishing workflow.
 

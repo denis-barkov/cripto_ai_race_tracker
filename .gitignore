@@ -35,7 +35,8 @@ coverage/
 .venv/
 __pycache__/
 
-# Local runner state and Cloudflare build output
+# Local review artifacts, runner state and Cloudflare build output
+/.local/
 /.race/
 /.cloudflare/
 /.wrangler/

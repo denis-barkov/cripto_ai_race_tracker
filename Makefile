@@ -15,7 +15,7 @@ help:
 	@echo 'make cron-loop     Run at configured UTC boundaries on a private host'
 	@echo 'make check         Run syntax checks and build'
 	@echo 'make test          Run runner and application tests'
-	@echo 'make test-browser  Run desktop and mobile checks using Chrome'
+	@echo 'make test-browser  Run Chrome checks and save screenshots to .local/screenshots'
 	@echo 'make deploy ENVIRONMENT=prod   Publish the verified static bundle to Cloudflare'
 
 setup:
@@ -51,7 +51,7 @@ test:
 	node --test test/*.test.mjs
 
 test-browser:
-	node --test test/browser.smoke.mjs
+	RACE_SCREENSHOTS=$${RACE_SCREENSHOTS:-1} node --test test/browser.smoke.mjs
 
 deploy:
 	node scripts/deploy.mjs $(ENVIRONMENT)
