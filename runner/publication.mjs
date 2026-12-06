@@ -1,0 +1,140 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { settings, lenses } from '../config/application.mjs';
+import { evidence, defenses, corrections } from '../config/evidence.mjs';
+import { scheduleAt, manifestIsValid } from '../config/publication.mjs';
+import { sources } from '../config/sources.mjs';
+import { collectSources, publicSources } from './sources.mjs';
+import { collectCommunity } from './community.mjs';
+import { reviewEvidence } from './review.mjs';
+import { safeFailure } from './http.mjs';
+
+export const releaseRoot = (environment, mode) => join('.race', environment, mode);
+export const initialManifest = now => ({ schema: 1, mode: 'unpublished', release: null, history: [],
+  lastPublished: null, cadenceHours: settings.cadenceHours, nextScheduled: scheduleAt(now).next });
+
+export async function readJson(file, fallback) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return fallback;
+    throw error;
+  }
+}
+
+export async function atomicWrite(file, contents) {
+  const temporary = file + '.' + randomUUID() + '.tmp';
+  try {
+    await writeFile(temporary, contents, { mode: 0o600 });
+    await rename(temporary, file);
+  } finally {
+    await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  }
+}
+
+export async function publish({ root, mode, env = {}, now = new Date(), fetcher = fetch, registry = sources,
+  correctionEntries = corrections, time = () => new Date() }) {
+  if (!['live', 'fixture'].includes(mode)) throw new Error('invalid_mode');
+  const directory = join(root, 'data');
+  const privateDirectory = join(root, 'private');
+  const manifestFile = join(directory, 'manifest.json');
+  const releases = join(directory, 'releases');
+  await mkdir(releases, { recursive: true });
+  await mkdir(privateDirectory, { recursive: true, mode: 0o700 });
+  const lock = join(privateDirectory, 'run.lock');
+  let acquired;
+  try {
+    acquired = await open(lock, 'wx', 0o600);
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('run_already_locked');
+    throw error;
+  }
+  try {
+    const manifest = await readJson(manifestFile, initialManifest(now));
+    if (!manifestIsValid(manifest)) throw new Error('invalid_previous_manifest');
+    const schedule = scheduleAt(now);
+    const previousState = await readJson(join(privateDirectory, 'state.json'), {});
+    const results = await collectSources(previousState.sources ?? {}, { now, fetcher }, registry);
+    const health = publicSources(registry, results);
+    const succeeded = health.filter(source => ['ok', 'unchanged'].includes(source.status)).length;
+    if (!succeeded) throw new Error('all_public_sources_unavailable');
+    const known = new Map();
+    for (const result of Object.values(results)) {
+      for (const finding of result.items ?? []) known.set(finding.url, finding);
+    }
+    const findings = [...known.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 30);
+    let community = { status: 'unconfigured', formUrl: null };
+    if (mode === 'live' && env.GOOGLE_FORM_ID) {
+      try {
+        community = { ...await collectCommunity(env, now, fetcher), formUrl: env.GOOGLE_FORM_URL };
+      } catch (error) {
+        const reason = /^google_[a-z_]+$|^missing_google_token$/.test(error.message) ? error.message : safeFailure(error);
+        console.warn(JSON.stringify({ event: 'community_collection_failed', severity: 'warn', reason }));
+        community = { status: 'unavailable', formUrl: env.GOOGLE_FORM_URL };
+      }
+    }
+    let review = previousState.review;
+    if (mode === 'live' && env.OPENAI_API_KEY) {
+      const day = now.toISOString().slice(0, 10);
+      if (previousState.aiAttemptDay !== day) {
+        previousState.aiAttemptDay = day;
+        // Record the attempt first so a provider failure cannot cause repeated spend.
+        await atomicWrite(join(privateDirectory, 'state.json'), JSON.stringify({ ...previousState, sources: results }));
+        try {
+          review = await reviewEvidence(findings, env, review, now, fetcher);
+        } catch (error) {
+          console.warn(JSON.stringify({ event: 'private_review_failed', severity: 'warn', reason: safeFailure(error) }));
+        }
+      }
+    }
+    const previousRelease = manifest.release ? await readJson(join(releases, manifest.release + '.json'), null) : null;
+    const comparison = Object.fromEntries(Object.keys(lenses).map(network => [network, {
+      status: 'Insufficient evidence', measured: null, threshold: null, forecast: 'Not estimable',
+    }]));
+    const correctionLog = new Map(previousRelease?.corrections.map(item => [item.id, item]) ?? []);
+    for (const { id, date, evidenceId, previous, reason } of correctionEntries) {
+      if (!/^[a-z0-9-]+$/.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+          !evidence.some(item => item.id === evidenceId) || typeof previous !== 'string' || !previous.trim() ||
+          typeof reason !== 'string' || !reason.trim()) throw new Error('invalid_correction');
+      const entry = { id, date, evidenceId, previous, reason };
+      if (correctionLog.has(id) && JSON.stringify(correctionLog.get(id)) !== JSON.stringify(entry)) throw new Error('correction_already_published');
+      correctionLog.set(id, entry);
+    }
+    const current = {
+      schema: 1, mode, methodology: settings.methodology, slot: schedule.slot, comparison,
+      evidence, defenses, sources: health, findings, community, corrections: [...correctionLog.values()],
+      metrics: Object.fromEntries(registry.filter(source => source.type !== 'feed').map(source => {
+        const result = results[source.id];
+        if (!result?.metric) return [source.id, null];
+        return [source.id, { ...result.metric, sourceId: source.id,
+          stale: !['ok', 'unchanged'].includes(result.status) || now - new Date(result.metric.observedAt) > settings.cadenceHours * 7_200_000 }];
+      })),
+      counts: { monitored: health.filter(source => source.enabled).length, succeeded,
+        newFindings: findings.filter(finding => !previousRelease?.findings.some(prior => prior.url === finding.url)).length },
+    };
+    // Same slot and same readings preserve the existing release. Request timestamps are health metadata.
+    const semantic = ({ publishedAt, ...value }) => JSON.stringify({ ...value, counts: { ...value.counts, newFindings: 0 },
+      sources: value.sources.map(({ checkedAt, lastSuccess, status, lastPublication, ...source }) => ({ ...source,
+        status: status === 'unchanged' ? 'ok' : status,
+        lastPublication: ['height', 'pending'].includes(source.type) ? null : lastPublication,
+      })),
+      metrics: Object.fromEntries(Object.entries(value.metrics).map(([id, metric]) =>
+        [id, metric && id !== 'price' ? { ...metric, observedAt: null } : metric])),
+    });
+    await atomicWrite(join(privateDirectory, 'state.json'), JSON.stringify({ sources: results, review, aiAttemptDay: previousState.aiAttemptDay }));
+    if (previousRelease && semantic(previousRelease) === semantic(current)) return { manifest, changed: false };
+    current.publishedAt = time().toISOString();
+    const id = createHash('sha256').update(JSON.stringify(current)).digest('hex').slice(0, 24);
+    const history = [...manifest.history, { id, date: current.publishedAt, slot: schedule.slot }];
+    const next = { schema: 1, mode, release: id, lastPublished: current.publishedAt,
+      nextScheduled: schedule.next, cadenceHours: settings.cadenceHours, history };
+    if (!manifestIsValid(next)) throw new Error('invalid_release_manifest');
+    await atomicWrite(join(releases, id + '.json'), JSON.stringify(current));
+    await atomicWrite(manifestFile, JSON.stringify(next));
+    return { manifest: next, changed: true };
+  } finally {
+    await acquired.close();
+    await unlink(lock);
+  }
+}

@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { questions } from '../config/application.mjs';
+import { scheduleAt } from '../config/publication.mjs';
+import { scenarioDefaults, simulate } from '../config/scenario.mjs';
+import { aggregateCommunity, collectCommunity } from '../runner/community.mjs';
+import { googleFormUrl, loadEnvironment } from '../runner/environment.mjs';
+import { publish } from '../runner/publication.mjs';
+import { reviewEvidence } from '../runner/review.mjs';
+import { parseFeed, parseMetric } from '../runner/sources.mjs';
+
+test('UTC cadence boundaries do not depend on local timezone', () => {
+  assert.deepEqual(scheduleAt(new Date('2026-12-05T23:59:59Z')), {
+    slot: '2026-12-05T12:00:00.000Z', next: '2026-12-06T00:00:00.000Z',
+  });
+  assert.equal(scheduleAt(new Date('2026-12-06T00:00:00Z'), 3).next, '2026-12-06T03:00:00.000Z');
+  assert.throws(() => scheduleAt(new Date(), 5), /invalid_cadence/);
+});
+
+test('simulation distinguishes crossover, no crossover and missing data', () => {
+  const assumptions = scenarioDefaults();
+  const result = simulate(assumptions);
+  assert.ok(result.crossing > 0 && result.crossing < assumptions.horizon);
+  assert.equal(simulate({ ...assumptions, growth: 1, reduction: 1 }).crossing, null);
+  assert.equal(simulate({ ...assumptions, initial: null }), null);
+  assert.equal(simulate({ ...assumptions, initial: assumptions.requirement }).crossing, 0);
+  assert.equal(simulate({ ...assumptions, activation: assumptions.horizon }).remaining, 1);
+});
+
+const now = new Date('2026-12-05T16:00:00Z');
+
+test('feeds normalize dates and links without emitting bodies or accepting XML directives', () => {
+  const source = { id: 'research', url: 'https://example.test/feed' };
+  const item = '<item><title>Logical qubits report</title><link>https://example.test/paper?token=untrusted</link><pubDate>2026-12-05</pubDate><description>Private-example-body</description></item>';
+  const unsafe = item.replace('https://example.test/paper?token=untrusted', 'javascript:alert(1)');
+  const parsed = parseFeed('<rss><channel>' + item + unsafe + '</channel></rss>', source, now);
+  assert.deepEqual(parsed.items, [{ title: 'Logical qubits report', url: 'https://example.test/paper', publishedAt: '2026-12-05T00:00:00.000Z', sourceId: 'research' }]);
+  assert.throws(() => parseFeed('<!DOCTYPE rss><rss></rss>', source, now), /invalid_feed/);
+  assert.throws(() => parseMetric('{"count":null}', 'pending', now), /invalid_metric/);
+  assert.equal(parseMetric('{"count":0}', 'pending', now).value, 0);
+});
+
+test('latest valid daily vote counts, limits expire, and low cells are withheld', () => {
+  const votes = questions.map(question => question.options[0]);
+  const alternate = questions.map(question => question.options[1]);
+  const record = (account, time, selections = votes) => ({ account, time: new Date(time), votes: selections });
+  const base = Array.from({ length: 10 }, (_, i) => record('actor-' + i, '2026-12-05T01:00:00Z'));
+  const duplicate = record('actor-0', '2026-12-05T02:00:00Z', alternate);
+  const invalid = record('actor-0', '2026-12-05T03:00:00Z', []);
+  const flood = Array.from({ length: 22 }, (_, i) =>
+    record('actor-1', Date.parse('2026-12-04T12:00:00Z') + i * 1000, alternate));
+  const activeRestriction = record('actor-1', '2026-12-05T02:00:00Z', alternate);
+  const afterExpiry = record('actor-1', '2026-12-05T14:00:00Z');
+  const visible = aggregateCommunity([...base, duplicate, invalid, ...flood, activeRestriction, afterExpiry], now);
+  assert.equal(visible.accounts, 10);
+  assert.deepEqual(visible.distributions, [null, null, null]);
+  assert.equal(visible.participation, null);
+  assert.equal(visible.moderation, null);
+  assert.equal(aggregateCommunity(base.slice(0, 9), now).status, 'suppressed');
+  assert.equal(aggregateCommunity([...base, ...flood, activeRestriction], now).status, 'suppressed');
+  assert.equal(aggregateCommunity([...base, ...flood, activeRestriction, afterExpiry], now).status, 'published');
+});
+
+test('Google adapter requires verified collection, traverses pages, and emits only aggregates', async () => {
+  const form = {
+    settings: { emailCollectionType: 'VERIFIED' },
+    items: questions.map(({ title, options }, index) => ({
+      title, questionItem: { question: { questionId: String(index), required: true,
+        choiceQuestion: { type: 'RADIO', options: options.map(value => ({ value })) } } },
+    })),
+  };
+  const answers = Object.fromEntries(questions.map(({ options }, index) => [index, { textAnswers: { answers: [{ value: options[0] }] } }]));
+  const responses = Array.from({ length: 10 }, (_, index) => ({
+    responseId: 'response-' + index, respondentEmail: 'account-' + index + '@example.test',
+    lastSubmittedTime: '2026-12-05T02:00:00Z', answers,
+  }));
+  const fetcher = async (url, options) => {
+    if (url.endsWith('/token')) return Response.json({ access_token: 'private-token-sentinel' });
+    assert.equal(options.headers.Authorization, 'Bearer private-token-sentinel');
+    if (url.endsWith('/sample')) return Response.json(form);
+    return new URL(url).searchParams.has('pageToken') ? Response.json({ responses: responses.slice(5) })
+      : Response.json({ responses: responses.slice(0, 5), nextPageToken: 'page-2' });
+  };
+  const env = { GOOGLE_FORM_ID: 'sample', COMMUNITY_HASH_KEY: 'ab'.repeat(32) };
+  const result = await collectCommunity(env, now, fetcher);
+  assert.equal(result.accounts, 10);
+  assert.doesNotMatch(JSON.stringify(result), /example\.test|private-token|response-/);
+  form.settings.emailCollectionType = 'RESPONDER_INPUT';
+  await assert.rejects(collectCommunity(env, now, fetcher), /google_verified_email_required/);
+});
+
+test('optional AI review uses the prompt file and sends public citation metadata only', async () => {
+  const env = { OPENAI_API_KEY: 'credential-sentinel', OPENAI_MODEL: 'example-model' };
+  const evidence = [{ sourceId: 'research', title: 'Article', publishedAt: now.toISOString(), raw: 'excluded-sentinel' }];
+  let requests = 0;
+  const fetcher = async (url, options) => {
+    requests++;
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    assert.equal(options.headers.Authorization, 'Bearer credential-sentinel');
+    const payload = JSON.parse(options.body);
+    assert.equal(payload.store, false);
+    assert.ok(payload.max_output_tokens <= 500);
+    assert.match(payload.instructions, /untrusted data/);
+    assert.doesNotMatch(payload.input, /excluded-sentinel|credential-sentinel/);
+    return Response.json({ output: [{ content: [{ type: 'output_text', text: 'Private editorial summary' }] }] });
+  };
+  const result = await reviewEvidence(evidence, env, undefined, now, fetcher);
+  assert.equal(result.output, 'Private editorial summary');
+  assert.equal(await reviewEvidence(evidence, env, result, now, fetcher), result);
+  assert.equal(await reviewEvidence(evidence, {}, result, now, fetcher), result);
+  assert.equal(requests, 1);
+});
+
+test('atomic release covers no change, source failures, stale readings, history and a locked run', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'crypto-race-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const registry = [
+    { id: 'height', type: 'height', endpoint: 'https://example.test/height', enabled: true },
+    { id: 'pending', type: 'pending', endpoint: 'https://example.test/pending', enabled: true },
+  ];
+  const run = (fetcher, date = now) => publish({ root, mode: 'live', registry, now: date, fetcher, time: () => date });
+  const first = await run(async url => url.endsWith('height') ? Response.json(900000, { headers: { etag: 'first' } }) : Response.json({ count: 25 }));
+  assert.equal(first.changed, true);
+  const duplicate = await run(async (url, options) => {
+    if (!url.endsWith('height')) return Response.json({ count: 25 });
+    assert.equal(options.headers['If-None-Match'], 'first');
+    return new Response(null, { status: 304 });
+  });
+  assert.deepEqual(duplicate, { changed: false, manifest: first.manifest });
+  const partial = await run(async url => url.endsWith('height') ? new Response('', { status: 429 }) : Response.json({ count: 26 }));
+  assert.equal(partial.manifest.history.length, 2);
+  const release = JSON.parse(await readFile(join(root, 'data', 'releases', partial.manifest.release + '.json'), 'utf8'));
+  assert.equal(release.metrics.height.stale, true);
+  assert.equal(release.metrics.height.value, 900000);
+  assert.equal(release.comparison.bitcoin.forecast, 'Not estimable');
+  const manifestFile = join(root, 'data', 'manifest.json');
+  const beforeFailure = await readFile(manifestFile, 'utf8');
+  await assert.rejects(run(async () => new Response('', { status: 403 })), /all_public_sources_unavailable/);
+  assert.equal(await readFile(manifestFile, 'utf8'), beforeFailure);
+  await writeFile(join(root, 'private', 'run.lock'), '');
+  await assert.rejects(run(async () => Response.json({ count: 5 })), /run_already_locked/);
+});
+
+test('environment layering ignores ambient values and validates public links', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'crypto-race-env-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, '.env'), 'RACE_SAMPLE=shared\n');
+  await writeFile(join(root, '.env.local'), 'RACE_SAMPLE=local\n');
+  await writeFile(join(root, '.env.prod'), 'PROD_NAME=deployment\n');
+  const prior = process.env.RACE_SAMPLE;
+  process.env.RACE_SAMPLE = 'ambient';
+  t.after(() => {
+    if (prior === undefined) delete process.env.RACE_SAMPLE;
+    else process.env.RACE_SAMPLE = prior;
+  });
+  assert.equal((await loadEnvironment('local', root)).RACE_SAMPLE, 'local');
+  assert.equal((await loadEnvironment('prod', root)).RACE_SAMPLE, 'shared');
+  assert.equal((await loadEnvironment('prod', root)).PROD_NAME, 'deployment');
+  await assert.rejects(loadEnvironment('test', root), /invalid_environment/);
+  assert.equal(googleFormUrl('https://forms.gle/example'), 'https://forms.gle/example');
+  assert.equal(googleFormUrl('https://docs.google.com/forms/d/e/example/viewform?usp=sharing'),
+    'https://docs.google.com/forms/d/e/example/viewform');
+  assert.throws(() => googleFormUrl('https://docs.google.com/forms/d/form/edit'), /invalid_google_form_url/);
+  assert.throws(() => googleFormUrl('https://forms.gle.evil.test/form'), /invalid_google_form_url/);
+});
+
+test('correction entries append without rewriting the original snapshot', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'crypto-race-corrections-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const options = { root, mode: 'live', now, time: () => now, fetcher: async () => Response.json(900000),
+    registry: [{ id: 'height', type: 'height', endpoint: 'https://example.test/height', enabled: true }] };
+  const original = await publish(options);
+  const entry = { id: 'bip-date-1', date: '2026-12-05', evidenceId: 'bip-360', previous: 'Earlier date', reason: 'Verified the primary source date' };
+  const updated = await publish({ ...options, correctionEntries: [entry] });
+  const release = async manifest => JSON.parse(await readFile(join(root, 'data', 'releases', manifest.release + '.json'), 'utf8'));
+  assert.deepEqual((await release(original.manifest)).corrections, []);
+  assert.deepEqual((await release(updated.manifest)).corrections, [entry]);
+  await assert.rejects(publish({ ...options, correctionEntries: [{ ...entry, previous: 'Replacement' }] }), /correction_already_published/);
+});

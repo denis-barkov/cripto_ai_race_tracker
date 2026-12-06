@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An independent evidence observatory tracking quantum progress and blockchain defenses.">
+  <title>The Crypto Race · Quantum progress and blockchain defenses</title>
+  <link rel="stylesheet" href="/design/tokens.css">
+  <link rel="stylesheet" href="/site/style.css">
+  <script type="module" src="/site/app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#race">Skip to the race</a>
+  <header class="topbar">
+    <div class="shell nav-row">
+      <a class="brand" href="#race"><span class="brand-mark" aria-hidden="true">⟫</span> The Crypto Race</a>
+      <nav aria-label="Sections">
+        <a href="#race">The Race</a><a href="#explore">Explore</a><a href="#defenses">Defenses</a><a href="#community">Community</a><a href="#evidence">Evidence</a>
+      </nav>
+      <button class="theme" id="theme" type="button" aria-label="Switch color theme">◐</button>
+    </div>
+  </header>
+  <main class="shell" id="race" tabindex="-1">
+    <section aria-labelledby="hero-title" class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="small-dot"></span> INDEPENDENT SECURITY OBSERVATORY</p>
+        <h1 id="hero-title">The Crypto Race<span>.</span></h1>
+        <p class="intro">Can blockchain evolve faster than the technology that threatens it?</p>
+      </div>
+      <aside class="refresh">
+        <span class="eyebrow">NEXT SCHEDULED UPDATE</span>
+        <strong class="countdown" id="countdown">Loading schedule…</strong>
+        <span id="last-update">Checking for a published snapshot</span>
+        <span id="next-update"></span>
+      </aside>
+    </section>
+    <p class="banner" id="notice" role="status" hidden></p>
+    <section class="race-panel" aria-labelledby="race-title">
+      <div class="race-head">
+        <div><p class="eyebrow">QUANTUM SIGNATURE LENS</p><h2 id="race-title">The security race</h2></div>
+        <div class="selector"><label for="network">Network</label> <select id="network"><option value="bitcoin">Bitcoin · BTC</option><option value="ethereum">Ethereum · ETH</option></select></div>
+      </div>
+      <div class="race-body">
+        <div class="chart-column">
+          <div class="segmented" aria-label="Chart mode">
+            <button type="button" id="observed" aria-pressed="true">Observed history</button>
+            <button type="button" id="future" aria-pressed="false">Future scenarios</button>
+          </div>
+          <div class="chart-frame">
+            <div id="empty-chart" class="empty-chart">
+              <div class="radar" aria-hidden="true"><span></span></div>
+              <strong>Comparable measurements unavailable</strong>
+              <p>Published research and hardware demonstrations are tracked as evidence milestones below.</p>
+            </div>
+            <canvas id="race-canvas" height="260" role="img" aria-describedby="chart-text" hidden></canvas>
+          </div>
+          <p class="chart-caption" id="chart-text">Observed axis · compatible logical qubits over time. A matched workload, reliability and runtime are required before plotting two lines.</p>
+          <div class="milestones" id="milestones" aria-label="Evidence milestones"></div>
+        </div>
+        <aside class="verdict" aria-labelledby="verdict-title">
+          <p class="eyebrow"><span class="small-dot"></span> PUBLIC EVIDENCE VERDICT</p>
+          <h3 id="verdict-title">Insufficient evidence</h3>
+          <strong id="mechanism">Bitcoin transaction signatures</strong>
+          <p id="explanation"></p>
+          <p id="evidence-date" class="muted"></p>
+          <a class="subtle-link" href="#methodology">Inspect methodology <span aria-hidden="true">↗</span></a>
+        </aside>
+      </div>
+    </section>
+    <section class="explore band" id="explore" aria-labelledby="explore-title">
+      <div><p class="eyebrow">SCENARIO LAB</p><h2 id="explore-title">Explore the future</h2><p>Change assumptions about quantum progress, algorithms and migration. See how they affect a hypothetical resource threshold.</p></div>
+      <button type="button" id="open-wizard" class="primary">Launch simulator <span aria-hidden="true">↗</span></button>
+    </section>
+    <section class="section" id="defenses" aria-labelledby="defenses-title">
+      <p class="eyebrow">MIGRATION TRACKER</p><h2 id="defenses-title">Blockchain defenses</h2>
+      <p class="section-intro">Follow proposals and implementation milestones for Bitcoin and Ethereum.</p>
+      <div id="defense-cards" class="card-grid"></div>
+      <details class="disclosure"><summary>Bitcoin network context</summary><p>Market and network activity are provided for context. The signature verdict is independent of these values.</p><div id="metrics" class="card-grid"></div></details>
+    </section>
+    <section class="section" id="community" aria-labelledby="community-title">
+      <p class="eyebrow">DAILY PARTICIPATION</p><h2 id="community-title">Community pulse</h2>
+      <div class="band community">
+        <div><h3>Who will be ahead by 2035?</h3><p>Share your outlook in three questions. Google Forms requires a verified Google account. One valid opinion per account counts each UTC day.</p><a id="form-link" class="primary" target="_blank" rel="noopener noreferrer" hidden>Share your opinion ↗</a><span id="form-unavailable" class="muted">Survey unavailable</span></div>
+        <div id="community-results" class="community-results"></div>
+      </div>
+      <details class="disclosure"><summary>Privacy and counting</summary><p>Google receives form responses. The runner uses verified account identifiers privately to count the latest valid opinion each UTC day. Published totals describe participating accounts and reflect a self-selected sample. Small groups are suppressed. Contact and deletion procedures will be published before the public survey opens.</p></details>
+    </section>
+    <section class="section" id="evidence" aria-labelledby="evidence-title">
+      <p class="eyebrow">SOURCE REGISTER</p><h2 id="evidence-title">Evidence &amp; intelligence</h2>
+      <p class="section-intro">Trace research findings to their sources and check when the runner last retrieved each feed.</p>
+      <div id="evidence-cards" class="card-grid"></div>
+      <details class="disclosure"><summary>Recent source headlines</summary><p>Automated matches are discovery leads for review. They do not change the technical verdict.</p><ul id="findings"></ul></details>
+      <details class="disclosure"><summary>Source health and retrieval dates</summary><p id="source-counts"></p><ul id="sources"></ul></details>
+      <details class="disclosure" id="methodology"><summary>How this is calculated</summary><p>The comparison requires demonstrated usable logical qubits and a resource estimate for the same workload and hardware assumptions, with separate checks for gate budget, logical error rate and runtime. When those constraints cannot be matched, the verdict and forecast stay unavailable.</p><p>The simulator uses normalized hypothetical resources. Capability grows by an annual multiplier. The required resource falls by an assumed factor over the full horizon. A crossover means the modeled resource matches the requirement. Migration is a separate linear adoption assumption and estimates the remaining share of legacy usage in that scenario.</p><p id="method-version">Methodology version 1. Technical verdicts use deterministic logic. Optional AI review stays private.</p></details>
+      <details class="disclosure" id="archive"><summary>Snapshot archive and downloads</summary>
+        <p id="archive-empty">No releases archived yet.</p>
+        <div id="archive-controls" hidden><label for="archive-select">Snapshot</label> <select id="archive-select"></select> <a id="snapshot-download" download>Download snapshot JSON</a><p id="snapshot-summary" role="status"></p></div>
+        <p><a href="/data/manifest.json" download>Download manifest JSON</a></p>
+        <p id="corrections"></p>
+      </details>
+    </section>
+  </main>
+  <footer class="shell footer"><span>The Crypto Race</span><p>Independent observatory. No affiliation with the networks or researchers we cover.</p><a href="#race">Back to top ↑</a></footer>
+  <dialog id="wizard" aria-labelledby="wizard-title">
+    <div class="dialog-head"><div><p class="eyebrow" id="step-label"></p><h2 id="wizard-title"></h2></div><button type="button" id="close-wizard" class="theme" aria-label="Close simulator">×</button></div>
+    <div id="wizard-body"></div>
+    <div class="dialog-actions"><button type="button" id="reset-wizard">Reset</button><div><button type="button" id="back-wizard">Back</button><button type="button" id="next-wizard" class="primary">Continue</button></div></div>
+  </dialog>
+</body>
+</html>

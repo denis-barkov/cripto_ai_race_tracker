@@ -34,3 +34,10 @@ coverage/
 .cache/
 .venv/
 __pycache__/
+
+# Local runner state and Cloudflare build output
+/.race/
+/.cloudflare/
+/.wrangler/
+/playwright-report/
+/test-results/

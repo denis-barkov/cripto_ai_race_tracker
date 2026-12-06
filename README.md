@@ -1,15 +1,35 @@
-# The Crypto Race
+# The Crypto Race — AI vs Blockchain — Live Monitor
 
-**Product companion README · 2026-12-05**
+**Can blockchains evolve fast enough to withstand emerging cryptographic threats?**
 
-Independent public observatory of AI-assisted cryptanalysis and quantum computing versus blockchain security. Bitcoin is the flagship; Ethereum and other networks are included where comparable evidence exists. This is not a trading tool or an investment service.
+The Crypto Race tracks how advances in AI and quantum computing are changing the outlook for blockchain security. Bitcoin leads the coverage, with Ethereum and other networks included as comparable evidence becomes available.
+
+Follow verified findings and historical trends, explore future projections, test your assumptions in an interactive simulator, and see what the community expects. Each view shows the evidence behind it and where the data is still missing.
+
+## Local beta · 0.0.1v
+
+The browser UI uses standard HTML, CSS, JavaScript and Canvas. Vite builds the static files, and Cloudflare Workers Static Assets serves them without a request handler. A separate private Node.js runner handles collection and publication.
+
+Use Node.js 24.22 or another release supported by the pinned Cloudflare CLI (`^22.23.0`, `^24.22.0`, or `^26.12.0`) and npm.
+
+```sh
+make setup
+make cron
+make preview
+```
+
+Open `http://127.0.0.1:4173`. `make cron` fetches public sources, publishes a local release and builds the assets. `make cron-offline` exercises the same publication path with labeled sample readings and separate local history. `make build` alone can preview the site with pending collection. Restart `make preview` after rebuilding to load new Cloudflare asset paths. Use `make check`, `make test` and `make test-browser` for verification. The browser checks use installed Chrome by default.
+
+Only `local` and `prod` environments exist. Setup copies missing `.env`, `.env.local`, and `.env.prod` files without overwriting them. The runner reads `.env` first and then the selected layer. Ambient variables do not override project settings. Add shared Google credentials and optional OpenAI credentials to the ignored root `.env`. Put the Cloudflare account and deployment token in the production-only layer. See the [operations guide](doc/operations.md) for exact credential setup and the Cloudflare publishing workflow.
+
+The beta starts with curated Bitcoin and Ethereum milestones, three live Bitcoin context metrics, 23 monitored endpoints, a hypothetical simulator, archived release downloads, and Google Forms aggregation once configured. The observed quantitative chart remains unavailable pending matched workloads and technical review. Expanding to the launch source target, reviewing redistribution terms and validating the public survey remain launch work.
 
 ## Read first
 
-- The full product proposal will accompany the next development request.
+- [Product proposal](doc/intakes/The-Crypto-Race-Product-Proposal-2026-12-05.md) covers scope, methodology, sources and acceptance criteria.
 - [Product and UI diagrams](doc/intakes/The-Crypto-Race-Diagrams-2026-12-05.md): editable Mermaid diagrams of the application, UI, wizard, update cycle and trust boundaries.
 
-These are planning artifacts, not an implemented application. Exact libraries, repository layout and deployment architecture remain technical-team decisions.
+The proposal and diagrams are the original planning inputs. The beta and operations guide describe the current implementation.
 
 ## Non-negotiable application boundary
 

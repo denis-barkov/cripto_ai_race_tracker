@@ -1,0 +1,30 @@
+const feed = (id, organization, url, category, type = 'feed') => ({
+  id, organization, url, endpoint: url, category, type, language: 'en', region: 'International', authentication: 'None',
+  attribution: 'Source link and publisher attribution; no full content redistributed', polling: 'Scheduled, conditional when supported', enabled: true,
+});
+
+export const sources = [
+  feed('optech', 'Bitcoin Optech', 'https://bitcoinops.org/feed.xml', 'Bitcoin'),
+  feed('delving', 'Delving Bitcoin', 'https://delvingbitcoin.org/latest.rss', 'Bitcoin'),
+  feed('core', 'Bitcoin Core', 'https://bitcoincore.org/en/rss.xml', 'Bitcoin'),
+  feed('bips', 'Bitcoin BIPs', 'https://github.com/bitcoin/bips/commits/master.atom', 'Bitcoin'),
+  feed('core-releases', 'Bitcoin Core Releases', 'https://github.com/bitcoin/bitcoin/releases.atom', 'Bitcoin'),
+  feed('eth-foundation', 'Ethereum Foundation', 'https://blog.ethereum.org/en/feed.xml', 'Ethereum'),
+  feed('eth-research', 'Ethereum Research', 'https://ethresear.ch/latest.rss', 'Ethereum'),
+  feed('eth-eips', 'Ethereum EIPs', 'https://github.com/ethereum/EIPs/commits/master.atom', 'Ethereum'),
+  feed('eth-consensus', 'Ethereum consensus specs', 'https://github.com/ethereum/consensus-specs/releases.atom', 'Ethereum'),
+  feed('eth-pm', 'Ethereum Protocol Meetings', 'https://github.com/ethereum/pm/commits/master.atom', 'Ethereum'),
+  feed('arxiv-quantum', 'arXiv Quantum Physics', 'https://rss.arxiv.org/rss/quant-ph', 'Research'),
+  feed('arxiv-crypto', 'arXiv Cryptography and Security', 'https://rss.arxiv.org/rss/cs.CR', 'Research'),
+  feed('arxiv-ai', 'arXiv Artificial Intelligence', 'https://rss.arxiv.org/rss/cs.AI', 'Research'),
+  feed('iacr', 'IACR ePrint', 'https://eprint.iacr.org/rss/rss.xml', 'Research'),
+  feed('nist', 'NIST News', 'https://www.nist.gov/news-events/news/rss.xml', 'Standards'),
+  feed('google-research', 'Google Research', 'https://research.google/blog/rss/', 'Research'),
+  feed('openai', 'OpenAI News', 'https://openai.com/news/rss.xml', 'AI research'),
+  feed('deepmind', 'Google DeepMind', 'https://deepmind.google/blog/rss.xml', 'AI research'),
+  feed('msr', 'Microsoft Research', 'https://www.microsoft.com/en-us/research/feed/', 'Research'),
+  feed('quantinuum', 'Quantinuum', 'https://www.quantinuum.com/blog/rss.xml', 'Quantum research'),
+  feed('price', 'Mempool.space', 'https://mempool.space/api/v1/prices', 'Bitcoin network context', 'price'),
+  feed('height', 'Mempool.space', 'https://mempool.space/api/blocks/tip/height', 'Bitcoin network context', 'height'),
+  feed('pending', 'Mempool.space', 'https://mempool.space/api/mempool', 'Bitcoin network context', 'pending'),
+];

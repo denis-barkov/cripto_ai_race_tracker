@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light;
+  --bg: #f8f7f3;
+  --surface: #fffefa;
+  --subtle: #f2f0ea;
+  --ink: #211e1a;
+  --muted: #655d52;
+  --line: #dcd6ca;
+  --brand: #a74216;
+  --brand-fill: #a74216;
+  --brand-text: #fffdf9;
+  --accent-bg: #fbe9dc;
+  --capability: #ac481c;
+  --threshold: #236867;
+  --shadow: 0 12px 38px #3825160c;
+  --text: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --display: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --mono: "SFMono-Regular", Consolas, monospace;
+  --space: .5rem;
+  --radius: 1rem;
+  --width: 72rem;
+  --speed: 160ms;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #161514; --surface: #1e1c19; --subtle: #25221e; --ink: #f7f0e6; --muted: #c1b6a7;
+    --line: #443b32; --brand: #ff9e68; --brand-fill: #ff9e68; --brand-text: #211812;
+    --accent-bg: #35251d; --capability: #ff9e68; --threshold: #8ad6d3; --shadow: 0 12px 38px #0002;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #161514; --surface: #1e1c19; --subtle: #25221e; --ink: #f7f0e6; --muted: #c1b6a7;
+  --line: #443b32; --brand: #ff9e68; --brand-fill: #ff9e68; --brand-text: #211812;
+  --accent-bg: #35251d; --capability: #ff9e68; --threshold: #8ad6d3; --shadow: 0 12px 38px #0002;
+}
