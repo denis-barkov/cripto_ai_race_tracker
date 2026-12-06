@@ -61,13 +61,13 @@
           <div id="network-overview" class="network-overview" hidden></div>
           <div id="signature-chart">
           <div class="chart-toolbar">
-            <div><h3 id="resource-title">Signature resource gap</h3><p class="chart-caption" id="chart-text">Compatible resource measurements over time</p></div>
+            <div><h3 id="resource-title">What would it take?</h3><p class="chart-caption" id="chart-text">Compatible resource measurements over time</p></div>
             <div class="segmented compact" id="range-group" aria-label="History range" hidden>
               <button type="button" data-range="6" aria-pressed="false">6M</button>
               <button type="button" data-range="12" aria-pressed="true">1Y</button>
             </div>
           </div>
-          <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum capability</span><span><i class="line-key defense"></i> Estimated attack requirement</span><span id="envelope-key" hidden><i class="line-key band"></i> Preset capability range</span></div>
+          <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum computing</span><span><i class="line-key defense"></i> Estimated attack threshold</span><span id="envelope-key" hidden><i class="line-key band"></i> Preset capability range</span></div>
           <div id="published-resources" class="published-resources" hidden></div>
           <div class="chart-frame">
             <div id="empty-chart" class="empty-chart"><span aria-hidden="true">⌁</span><strong>Comparable measurements unavailable</strong><p>Explore a hypothetical scenario or inspect the published research below.</p><button class="button-link" type="button" id="show-future">Explore future scenarios ↗</button></div>
@@ -127,7 +127,7 @@
             <strong id="classical-duration"></strong>
           </div>
           <div class="outcome" id="scenario-result" hidden>
-            <p class="overline" id="outcome-label">Modeled crossover</p><strong id="quick-result"></strong>
+            <p class="overline" id="outcome-label">When the lines meet</p><strong id="quick-result"></strong>
             <details class="inline-details"><summary>How to read this result</summary><p id="scenario-explanation"></p></details>
             <div class="adoption"><label for="adoption-meter" id="adoption-label">Scenario migration</label><strong id="adoption-value"></strong><meter id="adoption-meter" min="0" max="100" value="0"></meter></div>
             <canvas id="adoption-chart" role="img" aria-label="Hypothetical migration from start to horizon" aria-describedby="adoption-label adoption-value" hidden></canvas>
@@ -193,6 +193,6 @@
     <details class="inline-details"><summary>Privacy</summary><p>The site serves public snapshots. Theme preference stays in your browser. The site has no visitor analytics or accounts. Hosting and any external services you open handle requests under their own policies. If enabled, the optional Google survey verifies accounts and publishes only aggregate results.</p></details>
   </section>
   <footer class="shell footer"><span>The Crypto Race</span><small id="repository" hidden><a id="github-link">Public Project Repository ↗</a> · Contact the creator about contributing.</small><a id="x-link" hidden>Author on X ↗</a><button class="button-link" type="button" id="share-project">Share Project</button><a href="#race">Back to top ↑</a></footer>
-  <dialog id="share-dialog" aria-labelledby="share-title"><h2 id="share-title">Share the Current Race</h2><img id="share-image" alt="Shareable race summary" hidden><label for="share-post">Prepared post</label><textarea id="share-post" rows="5" readonly></textarea><div class="share-actions"><button type="button" id="native-share" hidden>Share</button><a id="download-image" download="the-crypto-race.png" hidden>Download image</a><button type="button" id="copy-post">Copy post</button></div><div class="share-actions" id="share-platforms"></div><p class="muted" id="share-status" role="status"></p><button type="button" id="close-share">Close</button></dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title"><h2 id="share-title">Share the Current Race</h2><img id="share-image" alt="" hidden><label for="share-post">Prepared post</label><textarea id="share-post" rows="3" readonly></textarea><div class="share-actions"><button type="button" id="native-share" hidden>Share</button><a id="download-image" download="the-crypto-race.png" hidden>Download image</a><button type="button" id="copy-post">Copy post</button></div><div class="share-actions" id="share-platforms"></div><p class="muted" id="share-status" role="status"></p><button type="button" id="close-share">Close</button></dialog>
 </body>
 </html>

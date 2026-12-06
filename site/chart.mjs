@@ -1,22 +1,22 @@
 import { calendarTicks, calendarYear } from '../config/scenario.mjs';
 
-export function drawRace(canvas, { origin, past = [], projection = [], envelope = [], milestones = [], events = [], selected = null, crossing = null, tooltip = false, compact = false }) {
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
+export function drawRace(canvas, { origin, past = [], projection = [], envelope = [], milestones = [], events = [], selected = null, crossing = null, tooltip = false, compact = false }, frame) {
+  const width = frame?.width ?? canvas.clientWidth;
+  const height = frame?.height ?? canvas.clientHeight;
   if (canvas.hidden || !width || !height) return null;
   const points = [...past, ...projection];
   if (!points.length) return null;
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = frame ? 1 : window.devicePixelRatio || 1;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
-  const css = getComputedStyle(canvas);
+  const css = frame?.palette ?? getComputedStyle(canvas);
   const color = name => css.getPropertyValue(name).trim();
-  const left = compact ? 3 : width < 420 ? 44 : 55;
-  const right = width - (compact ? 3 : 20);
-  const top = compact ? 2 : 22;
-  const bottom = height - (compact ? 2 : 36);
+  const left = frame ? 88 : compact ? 3 : width < 420 ? 44 : 55;
+  const right = width - (frame ? 38 : compact ? 3 : 20);
+  const top = frame ? 24 : compact ? 2 : 22;
+  const bottom = height - (frame ? 42 : compact ? 2 : 36);
   const start = points[0].year;
   const end = points.at(-1).year;
   const projected = projection.length > 0;
@@ -34,9 +34,10 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   const x = year => left + (year - start) / (end - start || 1) * (right - left);
   const y = value => bottom - (projected ? (Math.log10(value) - lower) / (upper - lower) : value / ceiling) * (bottom - top);
 
-  ctx.font = '11px Inter Variable, system-ui';
+  ctx.font = (frame ? '600 22' : '11') + 'px Inter Variable, system-ui';
   ctx.fillStyle = color('--muted');
   ctx.strokeStyle = color('--line');
+  ctx.lineWidth = frame ? 1.5 : 1;
   const number = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
   for (const value of compact ? [] : ticks) {
     const row = y(value);
@@ -44,14 +45,14 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
     ctx.moveTo(left, row);
     ctx.lineTo(right, row);
     ctx.stroke();
-    ctx.fillText(number.format(value), 7, row + 4);
+    ctx.fillText(number.format(value), frame ? 15 : 7, row + (frame ? 7 : 4));
   }
   ctx.textAlign = 'center';
-  const labelCount = width >= 620 ? 8 : width >= 380 ? 5 : 4;
+  const labelCount = frame ? 6 : width >= 620 ? 8 : width >= 380 ? 5 : 4;
   const tickLabels = projection.length ? compact ? [] : calendarTicks(origin, end, labelCount)
     : [...new Set(Array.from({ length: labelCount }, (_, index) => Math.round(index * (past.length - 1) / (labelCount - 1))))]
       .map(index => ({ year: past[index].year, label: past[index].label }));
-  if (!compact) for (const mark of tickLabels) ctx.fillText(mark.label, Math.min(right - 12, Math.max(left + 4, x(mark.year))), bottom + 23);
+  if (!compact) for (const mark of tickLabels) ctx.fillText(mark.label, Math.min(right - 12, Math.max(left + 4, x(mark.year))), bottom + (frame ? 33 : 23));
 
   function line(data, field, paint, dash = [], opacity = 1) {
     if (!data.length) return;
@@ -61,7 +62,8 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
       else ctx.moveTo(x(point.year), y(point[field]));
     });
     ctx.strokeStyle = color(paint);
-    ctx.lineWidth = compact ? 1.3 : 2.5;
+    ctx.lineWidth = frame ? 5 : compact ? 1.3 : 2.5;
+    ctx.lineCap = frame ? 'round' : 'butt';
     ctx.setLineDash(dash);
     ctx.globalAlpha = opacity;
     ctx.stroke();
@@ -91,8 +93,8 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
 
   const isFuture = projection.length > 0;
   if (isFuture) {
-    region(envelope[1] ?? [], envelope[0] ?? [], .13);
-    if (!compact) {
+    region(envelope[1] ?? [], envelope[0] ?? [], frame ? .24 : .13);
+    if (!compact && !frame) {
       ctx.strokeStyle = color('--muted');
       ctx.setLineDash([3, 4]);
       ctx.beginPath();
@@ -106,8 +108,8 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   }
   line(past, 'threshold', '--threshold', [], isFuture ? .28 : 1);
   line(past, 'capability', '--capability', [], isFuture ? .28 : 1);
-  line(projection, 'threshold', '--threshold', [3, 5]);
-  line(projection, 'capability', '--capability', [8, 5]);
+  line(projection, 'threshold', '--threshold', frame ? [9, 10] : [3, 5]);
+  line(projection, 'capability', '--capability', frame ? [] : [8, 5]);
 
   for (const event of events) {
     if (event.kind === 'crossover' || event.kind === 'sample') continue;
@@ -146,14 +148,39 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   function dot(point, field, paint, square = false) {
     ctx.fillStyle = color('--surface');
     ctx.strokeStyle = color(paint);
-    ctx.lineWidth = 2;
+    ctx.lineWidth = frame ? 4 : 2;
     ctx.beginPath();
     if (square) ctx.rect(x(point.year) - 3.5, y(point[field]) - 3.5, 7, 7);
-    else ctx.arc(x(point.year), y(point[field]), 4.5, 0, Math.PI * 2);
+    else ctx.arc(x(point.year), y(point[field]), frame ? 8 : 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
-  if (isFuture && crossing) dot(crossing, 'capability', '--capability');
+  if (isFuture && crossing) {
+    if (frame) {
+      const center = x(crossing.year);
+      const level = y(crossing.capability);
+      const label = String(calendarYear(origin, crossing.year));
+      ctx.beginPath();
+      ctx.strokeStyle = color('--muted');
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 6]);
+      ctx.moveTo(center, level);
+      ctx.lineTo(center, bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '700 22px Inter Variable, system-ui';
+      const labelWidth = ctx.measureText(label).width + 30;
+      const labelX = Math.min(right - labelWidth, center + 14);
+      const labelY = Math.max(top, level - 43);
+      ctx.beginPath();
+      ctx.roundRect(labelX, labelY, labelWidth, 32, 12);
+      ctx.fillStyle = color('--interactive');
+      ctx.fill();
+      ctx.fillStyle = color('--ink');
+      ctx.fillText(label, labelX + labelWidth / 2, labelY + 24);
+    }
+    dot(crossing, 'capability', '--capability');
+  }
   if (selected) {
     ctx.strokeStyle = color('--muted');
     ctx.lineWidth = 1;

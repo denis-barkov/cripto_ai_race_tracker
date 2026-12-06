@@ -26,6 +26,7 @@ const forecastFormat = new Intl.DateTimeFormat('en', { year: 'numeric', month: '
 
 let release;
 let view = 'observed';
+let receivedSnapshot = false;
 let limit = 12;
 let inspected = null;
 let geometry;
@@ -197,6 +198,34 @@ function forecastEvents(scenario, rollout, crossing, isQuantum, references) {
   return milestones;
 }
 
+function crossoverPoint(model, scenario) {
+  return model?.crossing == null ? null : { year: model.crossing, capability: scenario.initial * scenario.growth ** model.crossing };
+}
+
+export function shareScenario() {
+  if (view === 'future' && chartModel?.projection.length) {
+    const { origin, projection, envelope, crossing } = chartModel;
+    const preset = technologyScenarios[technology];
+    const isDemo = release?.mode === 'fixture';
+    const custom = customBaseline || Number(controls.growth.value) !== technologyGrowth(preset) ||
+      Number(controls.reduction.value) !== preset.reduction;
+    const badge = isDemo ? 'Demo scenario' : custom ? 'Custom scenario'
+      : technology === 'accelerated' ? 'Accelerated scenario' : 'Roadmap scenario';
+    return { origin, projection, envelope, crossing, badge, units: isDemo ? 'Demo units' : 'Error-corrected qubits',
+      label: isDemo || custom ? badge : preset.label };
+  }
+  const science = release?.science?.[network.value === 'overview' ? 'bitcoin' : network.value];
+  if (!science) return null;
+  const scenario = { ...scenarioDefaults(), initial: science.roadmap.start.qubits, requirement: science.study.options[0].qubits,
+    growth: 1 + (science.roadmap.annualGrowth ?? roadmapGrowth(science.roadmap)) };
+  const model = simulate(scenario);
+  if (!model) return null;
+  return {
+    origin: Date.UTC(science.roadmap.start.year, 0, 1), projection: model.samples,
+    crossing: crossoverPoint(model, scenario), units: 'Error-corrected qubits', label: technologyScenarios.quantum.label, badge: 'Roadmap scenario',
+  };
+}
+
 function render() {
   const id = network.value;
   const overviewActive = id === 'overview';
@@ -214,8 +243,7 @@ function render() {
   const envelope = projection.length ? Object.values(technologyScenarios).filter(value => value.quantum)
     .map(value => simulate({ ...scenario, growth: 1 + technologyGrowth(value) / 100, reduction: value.reduction }).samples) : [];
   const hasCrossing = model?.crossing != null;
-  const crossing = !historical && hasCrossing
-    ? { year: model.crossing, capability: scenario.initial * scenario.growth ** model.crossing } : null;
+  const crossing = historical ? null : crossoverPoint(model, scenario);
   const points = overviewActive ? [] : historical ? past : projection;
   const point = points[inspected ?? (historical ? points.length - 1 : 0)] ?? points.at(-1);
   const visits = historical && demo ? demo.milestones.flatMap(mark => {
@@ -227,10 +255,10 @@ function render() {
   estimates.hidden = !(historical && science && !overviewActive);
   if (!estimates.hidden) {
     const largest = Math.max(...science.study.options.map(option => option.qubits));
-    estimates.replaceChildren(el('strong', science.study.kind), el('p', 'No demonstrated hardware result matches the full signature workload.'));
+    estimates.replaceChildren(el('strong', 'Research estimates'), el('p', 'What might it take to break these signatures?'));
     for (const { qubits, toffoli } of science.study.options) {
       const row = el('div', undefined, 'resource-bar');
-      const label = fmt.format(qubits) + ' logical qubits · ' + fmt.format(toffoli) + ' Toffoli gates';
+      const label = fmt.format(qubits) + ' error-corrected qubits · ' + fmt.format(toffoli) + ' specialized quantum steps';
       const bar = el('meter');
       bar.max = largest; bar.value = qubits; bar.setAttribute('aria-label', label);
       row.append(el('span', label), bar);
@@ -239,7 +267,7 @@ function render() {
     estimates.append(link(science.study.source.url, 'Original study · ' + science.study.source.date + ' ↗'));
     const hardware = science.hardwareObservation;
     if (hardware) {
-      estimates.append(el('p', 'Hardware demonstration · ' + hardware.qubits + ' logical qubits in ' +
+      estimates.append(el('p', 'Hardware demonstration · ' + hardware.qubits + ' error-corrected qubits in ' +
         hardware.workload.toLowerCase() + ' · ' + hardware.architecture + '.'),
       link(hardware.source.url, 'Experiment · ' + hardware.source.date + ' ↗'));
     }
@@ -280,7 +308,7 @@ function render() {
   byId('chart-text').textContent = historical
     ? demo ? 'Simulated history · illustrative resource units' : 'Scientific record · published estimates and evidence gaps'
     : tech.quantum ? 'Hypothetical projection · ' + (demo ? 'illustrative units' : 'logical qubits') + ' · log scale' : 'Qualitative assessment · no shared resource scale';
-  byId('resource-title').textContent = !historical && !tech.quantum ? 'What the evidence supports' : 'Signature resource gap';
+  byId('resource-title').textContent = historical ? 'What would it take?' : tech.quantum ? 'Quantum computing vs. the attack threshold' : 'What the evidence supports';
   byId('mechanism').textContent = lenses[id]?.mechanism ?? Object.values(lenses).map(lens => lens.name).join(' and ');
   byId('coin').textContent = lenses[id]?.icon ?? '◎';
   byId('coin').dataset.network = id;
@@ -310,7 +338,7 @@ function render() {
   byId('calculation-details').hidden = overviewActive;
   const detail = historical
     ? demo ? 'Each point is a local fixture. The percentage is 100 × capability ÷ requirement.'
-      : 'The bars display published logical-qubit estimates for two circuit designs. Gate counts are reported alongside them. Comparable hardware coverage remains unavailable.'
+      : 'Two designs trade off qubits and steps. The steps are one specific operation, called a Toffoli gate. A lab test would need to run the full workload reliably to compare with these estimates.'
     : !tech.quantum
       ? 'T = 2¹²⁸ ÷ (C × E) ÷ seconds per year. C is useful curve operations per second and E is a hypothetical speedup. Generic square-root attacks motivate the 128-bit work factor.'
       : 'Q(t) = Q₀ × (1 + g)ᵗ. A(t) = A₀ ÷ F^(t/15). Inputs: ' + scenario.initial + ' starting, ' + scenario.requirement + ' required, ' +
@@ -326,11 +354,11 @@ function render() {
     link(evidence.find(item => item.id === 'nist-classical').url, 'NIST guidance ↗'),
   ] : []));
   byId('scenario-result').hidden = historical || overviewActive;
-  byId('outcome-label').textContent = tech.quantum ? 'Modeled resource crossover' : 'Signature attack outlook';
+  byId('outcome-label').textContent = tech.quantum ? 'When the lines meet' : 'Signature attack outlook';
   byId('quick-result').textContent = outcome;
   byId('scenario-explanation').textContent = !tech.quantum ? tech.outcome : !model ? 'Use the allowed ranges under Advanced assumptions.' :
-    hasCrossing ? 'One estimated resource requirement is met. Gate budget, reliability and runtime still need to be checked.'
-    : 'Capability stays below the estimated requirement within the displayed window.';
+    hasCrossing ? 'In this model, quantum computers reach the estimated size needed. A real machine would still have to run the whole attack reliably.'
+    : 'In this model, the lines stay apart within the selected years.';
   byId('compact-assessment').textContent = historical || overviewActive ? verdict : 'Hypothetical outlook';
   byId('compact-outcome').textContent = historical || overviewActive ? '' : outcome;
   byId('growth-output').textContent = '+' + (Math.round(Number(controls.growth.value) * 10) / 10) + '% / yr';
@@ -383,6 +411,10 @@ function resetOrigin() {
 
 export function updateRace(nextRelease) {
   release = nextRelease;
+  if (release && !receivedSnapshot) {
+    receivedSnapshot = true;
+    if (publishedScience()) view = 'future';
+  }
   resetOrigin();
   if (!customBaseline) {
     if (publishedScience()) controls.growth.value = technologyGrowth(technologyScenarios[technology]);

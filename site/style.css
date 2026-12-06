@@ -253,7 +253,7 @@ details[open] > :not(summary) { animation: reveal-detail var(--speed) ease-out; 
 .personal-links:has(> :not([hidden])) { margin-block: 1rem; }
 .footer { flex-wrap: wrap; gap: .75rem; }
 #classical-result { display: grid; gap: .5rem; }
-#share-dialog { color: inherit; background: var(--surface); border: 1px solid currentColor; border-radius: 1rem; padding: 1.25rem; width: min(36rem, 92vw); }
+#share-dialog { color: inherit; background: var(--surface); border: 1px solid currentColor; border-radius: 1rem; padding: 1.25rem; width: min(48rem, calc(100% - 1.5rem)); }
 #share-dialog::backdrop { background: #090b10b9; }
 #share-dialog img { width: 100%; border-radius: .65rem; }
 #share-dialog textarea { width: 100%; font: inherit; }
