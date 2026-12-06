@@ -7,8 +7,6 @@ export const settings = Object.freeze({
   sourceConcurrency: 5,
   ai: { model: 'gpt-6-luna', outputTokens: 500, maxHeadlines: 12 },
   community: { minimum: 10, readDays: 90, hourlyReview: 5, dailyLimit: 20, maxPages: 50 },
-  scenario: { horizon: 15, reference: 100, initial: 10, improvement: 2, activation: 5, migration: 5,
-    presets: { gradual: 1.1, reference: 1.25, rapid: 1.5 } },
 });
 
 export const lenses = {

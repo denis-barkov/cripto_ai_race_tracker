@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { questions } from '../config/application.mjs';
 import { scheduleAt } from '../config/publication.mjs';
-import { scenarioDefaults, simulate } from '../config/scenario.mjs';
+import { calendarDate, calendarTicks, defensePlans, scenarioDefaults, simulate, simulateMigration, technologyScenarios } from '../config/scenario.mjs';
 import { aggregateCommunity, collectCommunity } from '../runner/community.mjs';
 import { googleFormUrl, loadEnvironment } from '../runner/environment.mjs';
 import { publish } from '../runner/publication.mjs';
@@ -28,6 +28,31 @@ test('simulation distinguishes crossover, no crossover and missing data', () => 
   assert.equal(simulate({ ...assumptions, initial: null }), null);
   assert.equal(simulate({ ...assumptions, initial: assumptions.requirement }).crossing, 0);
   assert.equal(simulate({ ...assumptions, activation: assumptions.horizon }).remaining, 1);
+});
+
+test('forecast horizons preserve assumptions and defense adoption does not change the attack threshold', () => {
+  const assumptions = { ...scenarioDefaults(), initial: 40, growth: 1.4, reduction: 2 };
+  const short = simulate({ ...assumptions, horizon: 5 });
+  const long = simulate({ ...assumptions, horizon: 25, ...defensePlans.none });
+  assert.equal(short.crossing, long.crossing);
+  assert.equal(short.samples.at(-1).threshold, long.samples[6].threshold);
+  assert.equal(long.adoptionAtEnd, 0);
+  assert.equal(long.completion, null);
+  const delayed = simulateMigration({ ...defensePlans.delayed, horizon: 15 });
+  assert.equal(delayed.at(8), 0);
+  assert.equal(delayed.at(15), 1);
+  assert.equal(technologyScenarios.ai.quantum, false);
+  assert.equal(technologyScenarios.classical.quantum, false);
+});
+
+test('forecast ticks show readable calendar years and handle leap-day baselines', () => {
+  const origin = Date.parse('2028-02-29T00:00:00Z');
+  assert.equal(calendarDate(origin, 1).toISOString().slice(0, 10), '2029-02-28');
+  const ticks = calendarTicks(origin, 15, 8);
+  assert.ok(ticks.length >= 6 && ticks.length <= 8);
+  assert.equal(ticks[0].label, '2028');
+  assert.equal(ticks.at(-1).label, '2043');
+  assert.ok(calendarTicks(origin, 25, 4).length <= 4);
 });
 
 const now = new Date('2026-12-05T16:00:00Z');

@@ -1,6 +1,7 @@
 import { lenses } from '../config/application.mjs';
-import { evidence } from '../config/evidence.mjs';
-import { defaults, scenarioDefaults, simulate } from '../config/scenario.mjs';
+import { defenses, evidence } from '../config/evidence.mjs';
+import { calendarDate, calendarYear, defensePlans, horizons, improvementPeriod, scenarioDefaults,
+  simulate, simulateMigration, technologyScenarios, yearOffset, yearStartOffset } from '../config/scenario.mjs';
 import { drawAdoption, drawRace } from './chart.mjs';
 import { byId, el, fmt, link } from './dom.mjs';
 
@@ -12,13 +13,14 @@ const adoptionCanvas = byId('adoption-chart');
 const network = byId('network');
 const pointInput = byId('chart-point');
 const pointDate = byId('chart-date');
+const defenseSelect = byId('defense-plan');
+const settingsPanel = byId('custom-scenario');
 const controls = Object.fromEntries(['growth', 'reduction', 'activation', 'migration', 'initial', 'requirement', 'horizon']
   .map(name => [name, byId('quick-' + name)]));
 const ranges = [...document.querySelectorAll('[data-range]')];
-const presets = [...document.querySelectorAll('[data-pace]')];
 const month = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
-const yearMs = 365.25 * 86_400_000;
+const forecastFormat = new Intl.DateTimeFormat('en', { year: 'numeric', month: 'short', timeZone: 'UTC' });
 
 let release;
 let view = 'observed';
@@ -27,37 +29,52 @@ let inspected = null;
 let geometry;
 let chartModel;
 let adoptionModel;
-let preset = 'reference';
+let technology = 'quantum';
+let defense = 'timely';
+let origin = Date.now();
+let customBaseline = false;
 
 const percent = fraction => Math.round(fraction * 100) + '%';
-const years = value => value.toLocaleString('en', { maximumFractionDigits: 1 }) + ' yr';
-const pointLabel = point => point.date ? dateFormat.format(new Date(point.date)) : point.year === 0 ? 'Starting values' : 'Year ' + point.year.toFixed(1);
+const years = value => Number(value).toLocaleString('en', { maximumFractionDigits: 1 }) + ' yr';
+const yearLabel = offset => String(calendarYear(origin, offset));
+const pointLabel = point => point.date ? dateFormat.format(new Date(point.date)) : forecastFormat.format(calendarDate(origin, point.year));
 
 function recorded() {
   return release?.mode === 'fixture' ? release.demo?.series[network.value] ?? [] : [];
 }
 
 function pathFor(samples) {
-  const anchor = Date.parse(samples.at(-1)?.date);
-  return samples.map(point => ({ ...point, year: (Date.parse(point.date) - anchor) / yearMs, label: month.format(new Date(point.date)) }));
+  return samples.map(point => ({ ...point, year: yearOffset(point.date, origin), label: month.format(new Date(point.date)) }));
 }
 
-function settingsFor(pace) {
+function setBaseline() {
   const sample = recorded().at(-1);
-  const scenario = scenarioDefaults();
-  if (sample) Object.assign(scenario, { initial: sample.capability, requirement: sample.threshold });
-  return { ...scenario, growth: Math.round((defaults.presets[pace] - 1) * 100) };
+  const defaults = scenarioDefaults();
+  controls.initial.value = sample?.capability ?? defaults.initial;
+  controls.requirement.value = sample?.threshold ?? defaults.requirement;
+  customBaseline = false;
 }
 
-function fill(pace) {
-  const values = settingsFor(pace);
-  for (const [name, input] of Object.entries(controls)) input.value = values[name];
+function setTechnology(id) {
+  technology = id;
+  const values = technologyScenarios[id];
+  controls.growth.value = values.growth ?? 0;
+  controls.reduction.value = values.reduction ?? 1;
+  setBaseline();
+}
+
+function setDefense(id) {
+  defense = id;
+  defenseSelect.value = id;
+  if (id === 'custom') return;
+  const plan = defensePlans[id];
+  controls.activation.value = plan.activation ?? 0;
+  controls.migration.value = plan.migration;
 }
 
 function readControls() {
-  if (Object.values(controls).some(input => !input.validity.valid)) return null;
-  const values = Object.fromEntries(Object.entries(controls).map(([name, input]) => [name, input.valueAsNumber]));
-  return { ...values, growth: 1 + values.growth / 100 };
+  const values = Object.fromEntries(Object.entries(controls).map(([name, input]) => [name, Number(input.value)]));
+  return { ...values, growth: 1 + values.growth / 100, activation: defense === 'none' ? null : values.activation };
 }
 
 export function repaintRace() {
@@ -77,8 +94,8 @@ function paintReadout(point) {
 
 function paintAdoption(adoption, label) {
   byId('adoption-label').textContent = label;
-  byId('adoption-meter').value = Math.round((adoption ?? 0) * 100);
-  byId('adoption-value').textContent = adoption == null ? '—' : percent(adoption);
+  byId('adoption-meter').value = Math.round(adoption * 100);
+  byId('adoption-value').textContent = percent(adoption);
 }
 
 function inspect(index) {
@@ -95,85 +112,168 @@ function inspect(index) {
   chartModel.tooltip = true;
   paintReadout(point);
   if (view === 'future') {
-    paintAdoption(point.adoption, 'Migrated at ' + pointLabel(point).toLowerCase());
+    paintAdoption(point.adoption, 'Migrated by ' + yearLabel(point.year));
     adoptionModel.selected = point.year;
+    adoptionModel.adoption = point.adoption;
   }
   repaintRace();
 }
 
+function overview() {
+  const container = byId('network-overview');
+  const demo = release?.mode === 'fixture';
+  const comparison = el('div', undefined, 'overview-lenses');
+  for (const [id, lens] of Object.entries(lenses)) {
+    const row = el('article');
+    row.append(el('h4', lens.name), el('strong', lens.mechanism), el('p', lens.scope), el('p', lens.explanation));
+    const status = release?.comparison[id]?.status ?? 'Insufficient evidence';
+    row.append(el('span', status, 'tag'));
+    const roadmap = (release?.defenses ?? defenses).filter(item => item.network === id);
+    const steps = el('ul');
+    for (const item of roadmap) steps.append(el('li', item.title + ' · ' + item.stage));
+    row.append(steps);
+    const ref = evidence.find(item => item.id === (id === 'bitcoin' ? 'bip-360' : 'eth-pq-security'));
+    const explore = el('button', 'Explore ' + lens.name, 'button-link');
+    explore.type = 'button';
+    explore.addEventListener('click', () => {
+      network.value = id;
+      network.dispatchEvent(new Event('change'));
+      setView('future');
+      future.focus();
+    });
+    row.append(link(ref.url, id === 'bitcoin' ? 'Bitcoin protection proposal ↗' : 'Ethereum security roadmap ↗'), explore);
+    comparison.append(row);
+  }
+  container.replaceChildren(el('h3', 'Security across blockchains'),
+    el('p', 'Bitcoin and Ethereum share elliptic-curve dependencies for the signatures shown here. Their deployments, account exposure and migration paths differ.'),
+    link(evidence.find(item => item.id === 'secp256k1-estimate').url, 'Research on the shared signature dependency ↗'),
+    comparison,
+    el('p', demo ? 'This overview describes published evidence. The separate network views include labeled demo charts.' :
+      'The comparison covers these two signature mechanisms. Validator and consensus security require separate evidence.', 'muted'));
+}
+
+function forecastEvents(scenario, rollout, crossing, isQuantum, references) {
+  const ibm = references.find(item => item.id === 'ibm-roadmap') ?? evidence.find(item => item.id === 'ibm-roadmap');
+  const roadmap = isQuantum ? ibm.milestones.filter(mark => mark.year >= calendarYear(origin, 0)).map(mark => ({
+    year: Math.max(0, yearStartOffset(mark.year, origin)),
+    label: mark.label, kind: 'roadmap', url: ibm.url, date: mark.year,
+  })) : [];
+  const milestones = [
+    ...roadmap,
+    { year: isQuantum && recorded().length ? 0 : null, label: 'Latest simulated sample', kind: 'sample' },
+    { year: rollout.activation, label: 'Protection activation', kind: 'protection' },
+    { year: rollout.completion, label: 'Migration completion', kind: 'protection' },
+    { year: crossing?.year ?? null, label: 'Resource crossover', kind: 'crossover' },
+  ].filter(event => event.year !== null && event.year >= 0 && event.year <= scenario.horizon)
+    .sort((a, b) => a.year - b.year);
+  byId('forecast-events').replaceChildren(...milestones.map(event => {
+    const label = (event.date ?? yearLabel(event.year)) + ' · ' + event.label;
+    const chip = event.url ? link(event.url, label + ' ↗') : el('span', label);
+    chip.className = 'event-chip ' + event.kind;
+    return chip;
+  }));
+  byId('forecast-events').hidden = !milestones.length;
+  return milestones;
+}
+
 function render() {
   const id = network.value;
+  const overviewActive = id === 'overview';
   const historical = view === 'observed';
+  const tech = technologyScenarios[technology];
   const demo = release?.mode === 'fixture' ? release.demo : null;
+  const references = release?.evidence ?? evidence;
   const allSamples = recorded();
   const selectedSamples = allSamples.slice(-limit);
   const past = pathFor(historical ? selectedSamples : allSamples);
   const scenario = readControls();
-  const model = scenario && simulate(scenario);
-  const projection = historical ? [] : model?.samples ?? [];
-  const envelope = !historical && model ? [defaults.presets.gradual, defaults.presets.rapid]
-    .map(growth => simulate({ ...scenario, growth }).samples) : [];
-  const hasCrossing = model && model.crossing !== null;
+  const rollout = simulateMigration(scenario);
+  const model = tech.quantum && controls.initial.validity.valid && controls.requirement.validity.valid ? simulate(scenario) : null;
+  const projection = historical || overviewActive ? [] : model?.samples ?? [];
+  const envelope = projection.length ? Object.values(technologyScenarios).filter(value => value.quantum)
+    .map(value => simulate({ ...scenario, growth: 1 + value.growth / 100, reduction: value.reduction }).samples) : [];
+  const hasCrossing = model?.crossing != null;
   const crossing = !historical && hasCrossing
     ? { year: model.crossing, capability: scenario.initial * scenario.growth ** model.crossing } : null;
-  const points = historical ? past : projection;
+  const points = overviewActive ? [] : historical ? past : projection;
   const point = points[inspected ?? (historical ? points.length - 1 : 0)] ?? points.at(-1);
   const visits = historical && demo ? demo.milestones.flatMap(mark => {
     const index = mark.index - (allSamples.length - selectedSamples.length);
-    return index < 0 ? [] : [{ ...mark, index }];
+    return index < 0 || !past[index] ? [] : [{ ...mark, index }];
   }) : [];
-  chartModel = { past: historical || model ? past : [], projection, envelope, selected: point, crossing,
+  const events = historical || overviewActive ? [] : forecastEvents(scenario, rollout, crossing, tech.quantum, references);
+  if (historical || overviewActive) byId('forecast-events').hidden = true;
+  chartModel = { origin, past: points.length ? past : [], projection, envelope, selected: point, crossing, events,
     milestones: visits.map(mark => past[mark.index]), tooltip: inspected != null };
   geometry = null;
 
-  observed.setAttribute('aria-pressed', String(historical));
-  future.setAttribute('aria-pressed', String(!historical));
+  byId('network-overview').hidden = !overviewActive;
+  byId('signature-chart').hidden = overviewActive;
+  byId('chart-mode').hidden = overviewActive;
+  byId('technologies').hidden = overviewActive;
+  byId('scenario-tools').hidden = overviewActive;
+  byId('observed').disabled = byId('future').disabled = overviewActive;
+  if (overviewActive) overview();
+  observed.setAttribute('aria-pressed', String(!overviewActive && historical));
+  future.setAttribute('aria-pressed', String(!overviewActive && !historical));
   for (const button of ranges) button.setAttribute('aria-pressed', String(Number(button.dataset.range) === limit));
-  for (const button of presets) button.setAttribute('aria-pressed', String(button.dataset.pace === preset));
+  for (const button of byId('preset-group').children) button.setAttribute('aria-pressed', String(button.dataset.technology === technology));
   byId('range-group').hidden = !historical || !demo;
   byId('empty-chart').hidden = points.length > 0;
-  byId('empty-chart').querySelector('strong').textContent = historical ? 'Comparable measurements unavailable' : 'Enter values within the allowed ranges';
-  byId('empty-chart').querySelector('p').hidden = !historical;
+  byId('empty-chart').querySelector('strong').textContent = historical ? 'Comparable measurements unavailable' :
+    tech.quantum ? 'Enter values within the allowed ranges' : tech.label;
+  byId('empty-chart').querySelector('p').textContent = historical ? 'Explore a hypothetical scenario or inspect the published research below.' :
+    tech.quantum ? 'Check the starting capability and resource requirement.' : tech.outcome;
   byId('show-future').hidden = !historical;
   for (const element of [canvas, byId('chart-key'), byId('scrubber')]) element.hidden = !points.length;
+  compactCanvas.hidden = !projection.length;
   byId('envelope-key').hidden = historical;
-  compactCanvas.hidden = historical || !projection.length;
   byId('chart-key').classList.toggle('projected', !historical);
   byId('chart-text').textContent = historical
     ? demo ? 'Simulated history · illustrative resource units' : 'Recorded history · compatible logical qubits'
-    : 'Hypothetical projection · illustrative units · log scale';
-  byId('mechanism').textContent = lenses[id].mechanism;
-  byId('coin').textContent = id === 'bitcoin' ? '₿' : '◆';
+    : tech.quantum ? 'Hypothetical projection · illustrative units · log scale' : 'Qualitative assessment · no shared resource scale';
+  byId('resource-title').textContent = !historical && !tech.quantum ? 'What the evidence supports' : 'Signature resource gap';
+  byId('mechanism').textContent = lenses[id]?.mechanism ?? Object.values(lenses).map(lens => lens.name).join(' and ');
+  byId('coin').textContent = id === 'bitcoin' ? '₿' : id === 'ethereum' ? '◆' : '◎';
   byId('coin').dataset.network = id;
 
   const latest = allSamples.at(-1);
-  const verdict = demo && latest ? 'Defenses ahead' : release?.comparison[id]?.status ?? 'Insufficient evidence';
-  byId('verdict-kicker').textContent = demo ? 'Simulated assessment' : 'Public evidence';
+  const verdict = overviewActive ? 'Different paths to protection' : demo && latest ? 'Defenses ahead' : release?.comparison[id]?.status ?? 'Insufficient evidence';
+  byId('verdict-kicker').textContent = demo && !overviewActive ? 'Simulated assessment' : 'Public evidence';
   byId('verdict-title').textContent = verdict;
-  byId('explanation').textContent = demo && latest ? percent(latest.capability / latest.threshold) + ' of the simulated resource requirement met.'
-    : 'Available studies lack matched evidence on workload, reliability and runtime.';
-  const cite = (release?.evidence ?? evidence).filter(item => item.networks.includes(id) && item.date)
+  byId('explanation').textContent = overviewActive ? 'Compare the two networks by signature mechanism and documented defense stage.' :
+    demo && latest ? percent(latest.capability / latest.threshold) + ' of the simulated resource requirement met.' :
+    'Available studies lack matched evidence on workload, reliability and runtime.';
+  const cite = references.filter(item => (overviewActive || item.networks.includes(id)) && item.date)
     .sort((a, b) => b.date.localeCompare(a.date))[0];
   byId('evidence-date').replaceChildren(...(cite ? ['Latest cited evidence · ', link(cite.url, cite.date + ' ↗')] : []));
+  const scenarioSource = references.find(item => item.id === tech.evidenceId) ?? evidence.find(item => item.id === tech.evidenceId);
+  byId('technology-summary').replaceChildren(tech.comparison + ' ', link(scenarioSource.url, scenarioSource.organization + ' ↗'));
+  byId('quantum-controls').hidden = byId('advanced').hidden = !tech.quantum;
+  byId('activation-control').hidden = byId('migration-control').hidden = scenario.activation === null;
+  byId('ai-hint').textContent = 'Illustrative efficiency gain after ' + improvementPeriod + ' years.';
 
-  const outcome = !model ? 'Check assumptions' : hasCrossing ? years(model.crossing) : 'Beyond ' + years(scenario.horizon);
+  const outcome = !tech.quantum ? 'No modeled date' : !model ? 'Check assumptions' :
+    hasCrossing ? yearLabel(model.crossing) + ' · about ' + years(model.crossing) : 'Beyond ' + yearLabel(scenario.horizon);
+  byId('scenario-result').hidden = historical || overviewActive;
+  byId('outcome-label').textContent = tech.quantum ? 'Modeled resource crossover' : 'Signature attack outlook';
   byId('quick-result').textContent = outcome;
-  byId('scenario-explanation').textContent = !model ? 'Use the allowed ranges under Advanced assumptions.'
-    : hasCrossing ? 'Capability meets one estimated resource requirement. Practical feasibility depends on other constraints.'
-    : 'Capability stays below the estimated requirement throughout the scenario.';
-  byId('compact-assessment').textContent = historical ? (demo ? 'Simulated · ' : 'Evidence · ') + verdict : 'Hypothetical crossover';
-  byId('compact-outcome').textContent = historical ? '' : outcome;
+  byId('scenario-explanation').textContent = !tech.quantum ? tech.outcome : !model ? 'Use the allowed ranges under Advanced assumptions.' :
+    hasCrossing ? 'One estimated resource requirement is met. Gate budget, reliability and runtime still need to be checked.'
+    : 'Capability stays below the estimated requirement within the displayed window.';
+  byId('compact-assessment').textContent = historical || overviewActive ? verdict : 'Hypothetical outlook';
+  byId('compact-outcome').textContent = historical || overviewActive ? '' : outcome;
   byId('growth-output').textContent = '+' + controls.growth.value + '% / yr';
   byId('reduction-output').textContent = '×' + controls.reduction.value;
-  byId('activation-output').textContent = Number(controls.activation.value) ? 'In ' + years(controls.activation.value) : 'At start';
+  byId('activation-output').textContent = scenario.activation === null ? 'No upgrade' : yearLabel(scenario.activation);
   byId('migration-output').textContent = years(controls.migration.value);
-  const adoption = inspected != null && !historical && point ? point.adoption : hasCrossing ? 1 - model.remaining : model?.adoptionAtEnd;
-  const adoptionLabel = inspected != null && !historical && point ? 'Migrated at ' + pointLabel(point).toLowerCase()
-    : hasCrossing ? 'Migrated at crossover' : 'Migrated by horizon';
-  paintAdoption(adoption, adoptionLabel);
-  adoptionCanvas.hidden = historical || !model;
-  adoptionModel = model && { scenario, selected: inspected != null && point ? point.year : model.crossing ?? scenario.horizon,
-    adoption, finalShare: model.adoptionAtEnd };
+  const inspection = inspected != null && !historical && point;
+  const selected = inspection ? point.year : model?.crossing ?? scenario.horizon;
+  const adoption = rollout.at(selected);
+  paintAdoption(adoption, inspection ? 'Migrated by ' + yearLabel(selected) :
+    hasCrossing ? 'Migrated at crossover' : 'Migrated by ' + yearLabel(selected));
+  adoptionCanvas.hidden = historical || overviewActive;
+  adoptionModel = { scenario, origin, selected, adoption, finalShare: rollout.adoptionAtEnd };
 
   const markerList = byId('milestones');
   markerList.hidden = !visits.length;
@@ -189,11 +289,7 @@ function render() {
     pointInput.max = String(points.length - 1);
     pointInput.disabled = points.length < 2;
     byId('point-label').textContent = historical ? 'Inspect date' : 'Inspect year';
-    pointDate.replaceChildren(...points.map((entry, index) => {
-      const option = el('option', pointLabel(entry));
-      option.value = index;
-      return option;
-    }));
+    pointDate.replaceChildren(...points.map((entry, index) => option(index, !historical && index === 0 ? pointLabel(entry) + ' · start' : pointLabel(entry))));
     pointInput.value = pointDate.value = points.indexOf(point);
     paintReadout(point);
   }
@@ -210,30 +306,61 @@ function setView(next, animate = false) {
   }
 }
 
+function resetOrigin() {
+  origin = Date.parse(recorded().at(-1)?.date ?? release?.slot) || Date.now();
+}
+
 export function updateRace(nextRelease) {
-  const updateBaseline = !release || preset !== 'custom';
   release = nextRelease;
-  if (updateBaseline && preset !== 'custom') fill(preset);
+  resetOrigin();
+  if (!customBaseline) setBaseline();
   render();
 }
 
-observed.addEventListener('click', () => setView('observed'));
+function option(value, label) {
+  const entry = el('option', label);
+  entry.value = value;
+  return entry;
+}
+
+for (const [id, preset] of Object.entries(technologyScenarios)) {
+  const button = el('button', preset.label);
+  button.type = 'button';
+  button.dataset.technology = id;
+  button.addEventListener('click', () => { setTechnology(id); setView('future'); });
+  byId('preset-group').append(button);
+}
+for (const [id, plan] of Object.entries(defensePlans)) defenseSelect.append(option(id, plan.label));
+defenseSelect.append(option('custom', 'Custom dates'));
+for (const horizon of horizons) controls.horizon.append(option(horizon, horizon + ' years'));
+
+observed.addEventListener('click', () => { settingsPanel.open = false; setView('observed'); });
 for (const id of ['future', 'show-future']) byId(id).addEventListener('click', () => setView('future'));
 network.addEventListener('change', () => {
-  const { initial, requirement } = settingsFor('reference');
-  controls.initial.value = initial;
-  controls.requirement.value = requirement;
-  setView(view, true);
+  resetOrigin();
+  setBaseline();
+  setView(network.value === 'overview' ? 'observed' : view, true);
 });
 for (const button of ranges) button.addEventListener('click', () => { limit = Number(button.dataset.range); setView('observed'); });
-for (const button of presets) button.addEventListener('click', () => {
-  preset = button.dataset.pace;
-  if (preset !== 'custom') fill(preset);
+defenseSelect.addEventListener('change', () => {
+  const selected = defenseSelect.value;
+  if (selected === 'custom' && defense === 'none') setDefense('timely');
+  setDefense(selected);
+  if (selected === 'custom') settingsPanel.open = true;
   setView('future');
-  if (preset === 'custom') controls.growth.focus({ preventScroll: true });
 });
-byId('reset-scenario').addEventListener('click', () => { preset = 'reference'; fill(preset); setView('future'); });
-for (const input of Object.values(controls)) input.addEventListener('input', () => { preset = 'custom'; setView('future'); });
+settingsPanel.addEventListener('toggle', () => { if (settingsPanel.open && view === 'observed') setView('future'); });
+byId('reset-scenario').addEventListener('click', () => {
+  setTechnology(technology);
+  setDefense(defense === 'custom' ? 'timely' : defense);
+  controls.horizon.value = scenarioDefaults().horizon;
+  setView('future');
+});
+for (const [name, input] of Object.entries(controls)) input.addEventListener('input', () => {
+  if (name === 'activation' || name === 'migration') setDefense('custom');
+  if (name === 'initial' || name === 'requirement') customBaseline = true;
+  setView('future');
+});
 for (const input of [pointInput, pointDate]) input.addEventListener('input', () => inspect(Number(input.value)));
 canvas.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') inspectPointer(event); });
 canvas.addEventListener('pointerdown', inspectPointer);
@@ -251,4 +378,6 @@ const resize = new ResizeObserver(repaintRace);
 resize.observe(canvas);
 resize.observe(compactCanvas);
 resize.observe(adoptionCanvas);
-fill(preset);
+controls.horizon.value = scenarioDefaults().horizon;
+setTechnology(technology);
+setDefense(defense);

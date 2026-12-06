@@ -36,24 +36,30 @@
       <header class="race-head">
         <div class="network-group">
           <span class="coin" id="coin" aria-hidden="true">₿</span>
-          <div><label for="network" class="visually-hidden">Network</label><select id="network"><option value="bitcoin">Bitcoin · BTC</option><option value="ethereum">Ethereum · ETH</option></select><h2 id="mechanism">Bitcoin transaction signatures</h2></div>
+          <div><label for="network" class="visually-hidden">Network</label><select id="network"><option value="bitcoin">Bitcoin · BTC</option><option value="ethereum">Ethereum · ETH</option><option value="overview">Blockchain overview</option></select><h2 id="mechanism">Bitcoin transaction signatures</h2></div>
         </div>
-        <div class="segmented mode-switch" aria-label="Chart mode">
+        <div class="segmented mode-switch" id="chart-mode" aria-label="Chart mode">
           <button type="button" id="observed" aria-pressed="true">Observed history</button>
-          <button type="button" id="future" aria-pressed="false">Future scenarios</button>
+          <button type="button" id="future" aria-pressed="false">Future outlook</button>
         </div>
       </header>
+      <div class="technology-strip" id="technologies">
+        <div class="technology-label"><span class="overline">Technology scenario</span><a class="mobile-custom-entry" href="#custom-scenario" data-open>Adjust assumptions ↓</a></div>
+        <div class="technology-options" id="preset-group" role="group" aria-label="Technology scenario"></div>
+      </div>
       <div class="compact-verdict" id="compact-verdict" aria-hidden="true"><span id="compact-assessment"></span><canvas id="compact-chart" hidden></canvas><strong id="compact-outcome"></strong></div>
       <div class="race-body">
         <div class="chart-column">
+          <div id="network-overview" class="network-overview" hidden></div>
+          <div id="signature-chart">
           <div class="chart-toolbar">
-            <div><h3>Signature resource gap</h3><p class="chart-caption" id="chart-text">Compatible resource measurements over time</p></div>
+            <div><h3 id="resource-title">Signature resource gap</h3><p class="chart-caption" id="chart-text">Compatible resource measurements over time</p></div>
             <div class="segmented compact" id="range-group" aria-label="History range" hidden>
               <button type="button" data-range="6" aria-pressed="false">6M</button>
               <button type="button" data-range="12" aria-pressed="true">1Y</button>
             </div>
           </div>
-          <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum capability</span><span><i class="line-key defense"></i> Estimated attack requirement</span><span id="envelope-key" hidden><i class="line-key band"></i> Scenario range</span></div>
+          <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i> Quantum capability</span><span><i class="line-key defense"></i> Estimated attack requirement</span><span id="envelope-key" hidden><i class="line-key band"></i> Preset capability range</span></div>
           <div class="chart-frame">
             <div id="empty-chart" class="empty-chart"><span aria-hidden="true">⌁</span><strong>Comparable measurements unavailable</strong><p>Explore a hypothetical scenario or inspect the published research below.</p><button class="button-link" type="button" id="show-future">Explore future scenarios ↗</button></div>
             <canvas id="race-canvas" height="330" role="img" aria-label="Resource comparison chart" aria-describedby="chart-text chart-readout" hidden></canvas>
@@ -63,42 +69,55 @@
             <div id="chart-readout" class="readout"><span id="readout-date"></span><span><i class="line-key ability"></i> Capability <strong id="readout-capability"></strong></span><span><i class="line-key defense"></i> Requirement <strong id="readout-threshold"></strong></span></div>
           </div>
           <div class="milestones" id="milestones" aria-label="Chart milestones"></div>
-          <div class="chart-links"><a href="#research-basis" data-open>Research basis ↗</a><a href="#methodology" data-open>Chart methodology ↗</a></div>
+          <div id="forecast-events" class="milestones forecast-events" aria-label="Future timeline events" hidden></div>
+          <div class="chart-links"><a href="#research-basis" data-open>What moves the race ↗</a><a href="#methodology" data-open>Chart methodology ↗</a></div>
+          </div>
         </div>
         <aside class="workspace" id="explore" aria-labelledby="explore-title">
           <div class="assessment">
             <p class="overline" id="verdict-kicker">Public evidence</p><h3 id="verdict-title">Insufficient evidence</h3>
             <p id="explanation"></p><p id="evidence-date" class="muted"></p>
           </div>
-          <div class="workspace-heading"><div><p class="overline">Hypothetical model</p><h2 id="explore-title">Explore a scenario</h2></div><button class="button-link" id="reset-scenario" type="button">Reset</button></div>
-          <div class="segmented presets" id="preset-group" aria-label="Scenario preset">
-            <button type="button" data-pace="gradual" aria-pressed="false">Gradual</button>
-            <button type="button" data-pace="reference" aria-pressed="true">Reference</button>
-            <button type="button" data-pace="rapid" aria-pressed="false">Rapid</button>
-            <button type="button" data-pace="custom" aria-pressed="false">Custom</button>
-          </div>
-          <div class="inline-controls" id="scenario-controls">
-            <div class="sim-control quantum"><label for="quick-growth">Quantum development <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="60" step="1"></div>
-            <div class="sim-control ai"><label for="quick-reduction">Algorithmic improvement <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25" aria-describedby="ai-hint"><small id="ai-hint">Assumed resource reduction from research, including AI-assisted work.</small></div>
-            <div class="sim-control defense"><label for="quick-activation">Protection activation <output id="activation-output" for="quick-activation"></output></label><input id="quick-activation" type="range" min="0" max="20" step=".5"></div>
-            <div class="sim-control defense"><label for="quick-migration">Migration duration <output id="migration-output" for="quick-migration"></output></label><input id="quick-migration" type="range" min="1" max="20" step=".5"></div>
-            <details class="disclosure advanced" id="advanced">
-              <summary>Advanced assumptions</summary>
-              <div class="numeric-controls">
-                <label for="quick-initial">Starting capability</label><input id="quick-initial" type="number" min="1" max="10000" step="1" required>
-                <label for="quick-requirement">Starting attack requirement</label><input id="quick-requirement" type="number" min="1" max="10000" step="1" required>
-                <label for="quick-horizon">Horizon in years</label><input id="quick-horizon" type="number" min="1" max="50" step="1" required>
+          <div id="scenario-tools">
+            <div class="workspace-heading"><div><p class="overline">Future outlook</p><h2 id="explore-title">Explore the race</h2></div></div>
+            <p id="technology-summary" class="technology-summary"></p>
+            <div class="scenario-selects">
+              <label for="defense-plan">Defense plan <select id="defense-plan"></select></label>
+              <label for="quick-horizon">Forecast horizon <select id="quick-horizon"></select></label>
+            </div>
+            <details class="disclosure custom-settings" id="custom-scenario">
+              <summary>Simulate your own scenario</summary>
+              <div class="inline-controls" id="scenario-controls">
+                <div id="quantum-controls">
+                  <div class="sim-control quantum"><label for="quick-growth">How quickly does reliable quantum computing improve? <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="60" step="1"></div>
+                  <div class="sim-control ai"><label for="quick-reduction">How much more efficient could attack algorithms become? <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25" aria-describedby="ai-hint"><small id="ai-hint"></small></div>
+                </div>
+                <div class="sim-control defense" id="activation-control"><label for="quick-activation">When does effective protection arrive? <output id="activation-output" for="quick-activation"></output></label><input id="quick-activation" type="range" min="0" max="25" step=".5"></div>
+                <div class="sim-control defense" id="migration-control"><label for="quick-migration">How long does user migration take? <output id="migration-output" for="quick-migration"></output></label><input id="quick-migration" type="range" min="1" max="20" step=".5"></div>
+                <details class="disclosure advanced" id="advanced">
+                  <summary>Advanced assumptions</summary>
+                  <div class="numeric-controls">
+                    <label for="quick-initial">Starting capability</label><input id="quick-initial" type="number" min="1" max="10000" step="1" required>
+                    <label for="quick-requirement">Starting attack requirement</label><input id="quick-requirement" type="number" min="1" max="10000" step="1" required>
+                  </div>
+                </details>
+                <button class="button-link" id="reset-scenario" type="button">Reset custom settings</button>
               </div>
             </details>
           </div>
-          <div class="outcome" id="scenario-result">
-            <p class="overline">Modeled crossover</p><strong id="quick-result"></strong>
+          <div class="outcome" id="scenario-result" hidden>
+            <p class="overline" id="outcome-label">Modeled crossover</p><strong id="quick-result"></strong>
             <p id="scenario-explanation"></p>
             <div class="adoption"><label for="adoption-meter" id="adoption-label">Scenario migration</label><strong id="adoption-value"></strong><meter id="adoption-meter" min="0" max="100" value="0"></meter></div>
             <canvas id="adoption-chart" role="img" aria-label="Hypothetical migration from start to horizon" aria-describedby="adoption-label adoption-value" hidden></canvas>
           </div>
         </aside>
       </div>
+    </section>
+    <section class="panel section intelligence" id="research-basis" aria-labelledby="research-title">
+      <header class="section-heading"><div><p class="overline">Race intelligence</p><h2 id="research-title">What moves the race</h2></div></header>
+      <div class="evidence-themes" id="race-intelligence"></div>
+      <details class="disclosure" id="technology-comparison"><summary>Compare classical, AI and quantum computing</summary><div id="technology-cards" class="technology-cards"></div></details>
     </section>
     <div class="dashboard-row">
       <section class="panel section" id="defenses" aria-labelledby="defenses-title">
@@ -123,12 +142,11 @@
     </div>
     <section class="panel section evidence" id="evidence" aria-labelledby="evidence-title">
       <header class="section-heading"><div><p class="overline">Sources and assumptions</p><h2 id="evidence-title">Evidence &amp; intelligence</h2></div></header>
-      <div class="evidence-themes" id="research-basis"></div>
       <details class="disclosure" id="evidence-library"><summary>Research milestones and primary sources</summary><div id="evidence-cards"></div></details>
       <details class="disclosure"><summary>Source health and recent findings</summary><p id="source-counts"></p><ul id="sources"></ul><ul id="findings"></ul></details>
       <details class="disclosure" id="methodology"><summary>Chart and scenario methodology</summary>
-        <p>Comparing the two lines requires a matched workload, hardware assumptions, gate budget, reliability, and runtime. Those conditions cannot currently be checked for the published evidence. Demo history uses simulated, normalized values.</p>
-        <p>In a scenario, quantum capability grows at the chosen annual rate. Algorithmic improvement reduces the estimated resources required by the end of the horizon. A crossover meets one modeled resource requirement. Protection activation and migration determine the separate share of legacy usage.</p>
+        <p>Physical qubits are hardware components. Logical qubits encode information with error correction. Comparing capability with an estimate requires the same workload, reliable gate types and counts, error budget, and execution time. Those conditions cannot currently be checked for the published evidence. Demo history uses simulated, normalized values.</p>
+        <p>In a scenario, quantum capability grows at the chosen annual rate. The chosen algorithmic improvement is defined over a fixed reference period so changing the forecast window preserves the model assumptions. A crossover meets one modeled resource requirement. Protection activation and migration determine the separate share of legacy usage.</p>
         <p>AI-assisted cryptanalysis can change resource estimates when substantiated by research. Automated headlines are discovery leads. Optional AI review is private and supplies no observations or scenario values.</p>
         <p id="methodology-citations"></p>
       </details>

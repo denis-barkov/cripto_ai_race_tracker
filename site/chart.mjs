@@ -1,4 +1,6 @@
-export function drawRace(canvas, { past = [], projection = [], envelope = [], milestones = [], selected = null, crossing = null, tooltip = false, compact = false }) {
+import { calendarTicks, calendarYear } from '../config/scenario.mjs';
+
+export function drawRace(canvas, { origin, past = [], projection = [], envelope = [], milestones = [], events = [], selected = null, crossing = null, tooltip = false, compact = false }) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (canvas.hidden || !width || !height) return null;
@@ -45,11 +47,10 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
     ctx.fillText(number.format(value), 7, row + 4);
   }
   ctx.textAlign = 'center';
-  const tickLabels = projection.length ? [
-    ...(start < 0 && width > 420 ? [{ year: start, label: past[0].label }] : []),
-    { year: 0, label: 'Now' }, { year: end / 2, label: '+' + Math.round(end / 2) + 'y' }, { year: end, label: '+' + end + 'y' },
-  ] : [...new Set([0, Math.floor((past.length - 1) / 3), Math.floor((past.length - 1) * 2 / 3), past.length - 1])]
-    .map(index => ({ year: past[index].year, label: past[index].label }));
+  const labelCount = width >= 620 ? 8 : width >= 380 ? 5 : 4;
+  const tickLabels = projection.length ? compact ? [] : calendarTicks(origin, end, labelCount)
+    : [...new Set(Array.from({ length: labelCount }, (_, index) => Math.round(index * (past.length - 1) / (labelCount - 1))))]
+      .map(index => ({ year: past[index].year, label: past[index].label }));
   if (!compact) for (const mark of tickLabels) ctx.fillText(mark.label, Math.min(right - 12, Math.max(left + 4, x(mark.year))), bottom + 23);
 
   function line(data, field, paint, dash = [], opacity = 1) {
@@ -108,6 +109,24 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
   line(projection, 'threshold', '--threshold', [3, 5]);
   line(projection, 'capability', '--capability', [8, 5]);
 
+  for (const event of events) {
+    if (event.kind === 'crossover' || event.kind === 'sample') continue;
+    const offset = x(event.year);
+    const paint = color(event.kind === 'roadmap' ? '--quantum' : '--threshold');
+    ctx.beginPath();
+    ctx.moveTo(offset, top + 4);
+    ctx.lineTo(offset, bottom);
+    ctx.strokeStyle = paint;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = .42;
+    ctx.setLineDash(event.kind === 'roadmap' ? [2, 4] : [6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = paint;
+    ctx.fillRect(offset - 2.5, top + 1, 5, 5);
+  }
+
   for (const point of milestones) {
     const center = x(point.year);
     const level = y(point.capability);
@@ -164,7 +183,7 @@ export function drawRace(canvas, { past = [], projection = [], envelope = [], mi
   return { x, points: isFuture ? projection : past };
 }
 
-export function drawAdoption(canvas, { scenario, selected, adoption, finalShare }) {
+export function drawAdoption(canvas, { scenario, origin, selected, adoption, finalShare }) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!width || !height) return;
@@ -177,8 +196,8 @@ export function drawAdoption(canvas, { scenario, selected, adoption, finalShare 
   const color = name => css.getPropertyValue(name).trim();
   const x = year => 5 + year / scenario.horizon * (width - 11);
   const y = share => height - 16 - share * (height - 20);
-  const activation = Math.min(scenario.activation, scenario.horizon);
-  const completion = Math.min(scenario.activation + scenario.migration, scenario.horizon);
+  const activation = scenario.activation === null ? scenario.horizon : Math.min(scenario.activation, scenario.horizon);
+  const completion = scenario.activation === null ? scenario.horizon : Math.min(scenario.activation + scenario.migration, scenario.horizon);
   ctx.strokeStyle = color('--line');
   ctx.beginPath();
   ctx.moveTo(x(0), y(0));
@@ -198,7 +217,7 @@ export function drawAdoption(canvas, { scenario, selected, adoption, finalShare 
   ctx.fill();
   ctx.font = '9px system-ui';
   ctx.fillStyle = color('--muted');
-  ctx.fillText('Now', x(0), height - 2);
+  ctx.fillText(String(calendarYear(origin, 0)), x(0), height - 2);
   ctx.textAlign = 'right';
-  ctx.fillText('+' + scenario.horizon + 'y', x(scenario.horizon), height - 2);
+  ctx.fillText(String(calendarYear(origin, scenario.horizon)), x(scenario.horizon), height - 2);
 }

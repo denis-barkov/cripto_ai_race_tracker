@@ -40,7 +40,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
         const desktop = name === 'desktop';
         const chart = page.getByRole('img', { name: 'Resource comparison chart' });
         const observed = page.getByRole('button', { name: 'Observed history' });
-        const future = page.getByRole('button', { name: 'Future scenarios' });
+        const future = page.getByRole('button', { name: 'Future outlook' });
         const theme = page.locator('#theme');
         assert.equal(await theme.getAttribute('aria-label'), 'Switch to light theme');
         await page.evaluate(() => document.fonts.ready);
@@ -61,6 +61,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
           assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
         };
         await checkFit();
+        assert.equal(await page.locator('#quick-growth').isVisible(), false);
         if (desktop || name === 'mobile-large') await capture(name + '-dark', page);
 
         if (demo) {
@@ -81,32 +82,63 @@ test('the observatory works in both themes across viewport sizes', async t => {
         assert.equal(await page.getByRole('heading', { name: 'Pay-to-Merkle-Root' }).count(), 0);
         if (demo) assert.equal(await page.locator('#readout-capability').textContent(), '317');
 
-        const growth = page.locator('#quick-growth');
+        const technology = page.getByRole('group', { name: 'Technology scenario' });
         const output = page.locator('#quick-result');
-        const reference = await output.textContent();
-        await growth.press('ArrowRight');
-        assert.equal(await future.getAttribute('aria-pressed'), 'true');
-        assert.equal(await page.getByRole('button', { name: 'Custom' }).getAttribute('aria-pressed'), 'true');
+        for (const label of ['Classical computing only', 'AI without quantum']) {
+          await technology.getByRole('button', { name: label, exact: true }).click();
+          assert.equal(await future.getAttribute('aria-pressed'), 'true');
+          assert.equal(await chart.isVisible(), false);
+          assert.equal(await output.textContent(), 'No modeled date');
+        }
+        await technology.getByRole('button', { name: 'Quantum roadmap', exact: true }).click();
         await chart.waitFor();
-        assert.notEqual(await output.textContent(), reference);
-        await page.getByRole('button', { name: 'Rapid' }).click();
-        assert.equal(await page.locator('#growth-output').textContent(), '+50% / yr');
-        assert.notEqual(await output.textContent(), reference);
-
+        await page.getByRole('link', { name: /IBM Starling target/ }).waitFor();
+        const defaultDate = await output.textContent();
+        assert.match(defaultDate, /^(?:20\d{2}|Beyond 20\d{2})/);
+        const baseline = await chart.evaluate(element => element.toDataURL());
+        await technology.getByRole('button', { name: 'AI-accelerated quantum' }).click();
+        assert.notEqual(await chart.evaluate(element => element.toDataURL()), baseline);
+        assert.equal(await page.locator('#growth-output').textContent(), '+40% / yr');
+        assert.equal(await page.locator('#reduction-output').textContent(), '×2');
         const beforeActivation = await output.textContent();
+        const defensePlan = page.getByLabel('Defense plan');
+        await defensePlan.selectOption('none');
+        assert.equal(await page.locator('#adoption-value').textContent(), '0%');
+        assert.equal(await page.locator('#forecast-events').getByText(/Protection activation/).count(), 0);
+        assert.equal(await output.textContent(), beforeActivation);
+        await defensePlan.selectOption('delayed');
+        assert.equal(await output.textContent(), beforeActivation);
+        await page.getByText(/20\d{2} · Protection activation/).waitFor();
+        const horizon = page.getByLabel('Forecast horizon');
+        await horizon.selectOption('25');
+        const timeline = page.getByLabel('Chart date or year', { exact: true });
+        const timelineYear = async option => Number((await option.textContent()).match(/\b\d{4}\b/)[0]);
+        assert.equal(await timelineYear(timeline.locator('option').last()) - await timelineYear(timeline.locator('option').first()), 25);
+        await horizon.selectOption('15');
+        assert.equal(await output.textContent(), beforeActivation);
+        await defensePlan.selectOption('timely');
+        if (desktop) await page.getByText('Simulate your own scenario', { exact: true }).click();
+        else await page.getByRole('link', { name: 'Adjust assumptions' }).click();
+        const growth = page.locator('#quick-growth');
+        assert.equal(await growth.isVisible(), true);
+        const originalGeometry = await chart.evaluate(element => element.toDataURL());
+        await growth.press('ArrowRight');
+        assert.notEqual(await chart.evaluate(element => element.toDataURL()), originalGeometry);
+        const customizedCrossover = await output.textContent();
         const beforeAdoption = await page.locator('#adoption-value').textContent();
         const adoptionChart = page.getByRole('img', { name: 'Hypothetical migration from start to horizon' });
-        const geometry = await adoptionChart.evaluate(canvas => canvas.toDataURL());
+        const geometry = await adoptionChart.evaluate(element => element.toDataURL());
         await page.locator('#quick-activation').press('Home');
         assert.notEqual(await page.locator('#adoption-value').textContent(), beforeAdoption);
-        assert.notEqual(await adoptionChart.evaluate(canvas => canvas.toDataURL()), geometry);
-        assert.equal(await output.textContent(), beforeActivation);
+        assert.notEqual(await adoptionChart.evaluate(element => element.toDataURL()), geometry);
+        assert.equal(await output.textContent(), customizedCrossover);
         const activatedAdoption = await page.locator('#adoption-value').textContent();
         await page.locator('#quick-migration').press('End');
         assert.notEqual(await page.locator('#adoption-value').textContent(), activatedAdoption);
-        assert.equal(await output.textContent(), beforeActivation);
+        assert.equal(await output.textContent(), customizedCrossover);
+        const beforeEfficiency = await chart.evaluate(element => element.toDataURL());
         await page.locator('#quick-reduction').press('End');
-        assert.notEqual(await output.textContent(), beforeActivation);
+        assert.notEqual(await chart.evaluate(element => element.toDataURL()), beforeEfficiency);
         if (desktop || name === 'mobile-large') {
           await page.evaluate(() => window.scrollTo(0, 0));
           await capture(name + '-simulation', desktop ? page.locator('.race-panel') : page);
@@ -122,11 +154,21 @@ test('the observatory works in both themes across viewport sizes', async t => {
         assert.equal(await output.textContent(), 'Check assumptions');
         await requirement.fill('2000');
         assert.notEqual(await output.textContent(), 'Check assumptions');
-        await page.getByRole('button', { name: 'Reset', exact: true }).click();
-        assert.equal(await output.textContent(), reference);
+        await page.getByRole('button', { name: 'Reset custom settings', exact: true }).click();
+        assert.equal(await output.textContent(), beforeActivation);
         await observed.click();
         if (demo) assert.equal(await page.locator('#readout-capability').textContent(), '317');
         else await page.getByText('Comparable measurements unavailable').waitFor();
+
+        assert.equal(await growth.isVisible(), false);
+        await page.getByLabel('Network', { exact: true }).selectOption('overview');
+        await page.getByRole('heading', { name: 'Security across blockchains' }).waitFor();
+        assert.equal(await chart.isVisible(), false);
+        assert.equal(await output.isVisible(), false);
+        assert.equal(await page.locator('#network-overview article').count(), 2);
+        if (desktop) await capture('blockchain-overview', page.locator('.race-panel'));
+        await page.getByLabel('Network', { exact: true }).selectOption('ethereum');
+        if (demo) assert.equal(await page.locator('#readout-capability').textContent(), '317');
 
         if (demo) {
           const community = page.locator('#community');
@@ -144,8 +186,11 @@ test('the observatory works in both themes across viewport sizes', async t => {
         if (desktop) await capture('defenses-and-community', page.locator('.dashboard-row'));
         await page.getByRole('link', { name: 'Chart methodology' }).click();
         assert.equal(await page.locator('#methodology').getAttribute('open'), '');
-        const source = page.locator('#methodology').getByRole('link', { name: 'UK National Cyber Security Centre' });
+        const source = page.locator('#methodology').getByRole('link', { name: 'NCSC reviews AI-assisted cryptography research' });
         assert.match(await source.getAttribute('href'), /^https:\/\/www\.ncsc\.gov\.uk\//);
+        await page.getByText('Compare classical, AI and quantum computing', { exact: true }).click();
+        assert.equal(await page.locator('#technology-cards article').count(), 4);
+        if (desktop) await capture('race-intelligence', page.locator('#research-basis'));
         assert.equal(await page.getByRole('dialog').count(), 0);
 
         await theme.click();

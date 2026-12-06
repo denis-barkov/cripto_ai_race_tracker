@@ -1,5 +1,6 @@
 import { settings, lenses, questions } from '../config/application.mjs';
 import { evidence, defenses } from '../config/evidence.mjs';
+import { technologyScenarios } from '../config/scenario.mjs';
 import { releasePath, manifestIsValid } from '../config/publication.mjs';
 import { repaintRace, updateRace } from './race-controls.mjs';
 import { byId, el, formatDate, fmt, link } from './dom.mjs';
@@ -46,22 +47,29 @@ function renderEvidence() {
       el('p', item.summary), citation(item));
     return row;
   }));
-  const references = new Map(items.map(item => [item.id, item]));
+  const references = new Map([...evidence, ...items].map(item => [item.id, item]));
   const themes = [
-    ['AI-assisted cryptanalysis', 'ncsc-ai-pq', 'Independent assessment of AI-related findings.'],
-    ['Quantum experiments', 'willow-qec', 'Measured error correction in a quantum memory.'],
-    ['Signature resource estimates', 'secp256k1-estimate', 'A research estimate for a specific signature workload.'],
+    ['AI', 'ncsc-ai-pq', 'Research context', 'Shows where AI may advance cryptanalysis. The findings do not establish a new result for the tracked signatures.'],
+    ['Quantum computing', 'ibm-roadmap', 'Future assumptions', 'Published hardware targets appear on the future timeline as roadmap events. The targets supply context for growth assumptions.'],
+    ['Blockchain defenses', 'eth-pq-update', 'Protection readiness', 'Tracks the Ethereum Foundation’s direction for post-quantum signatures, separate from deployment and user adoption.'],
   ];
-  byId('research-basis').replaceChildren(...themes.flatMap(([title, id, description]) => {
+  byId('race-intelligence').replaceChildren(...themes.map(([title, id, impact, relevance]) => {
     const item = references.get(id);
-    if (!item) return [];
     const card = el('article', undefined, 'evidence-theme');
-    card.append(el('h3', title), el('p', description), citation(item));
-    return [card];
+    card.append(el('p', title, 'overline'), el('h3', item.title), el('p', relevance),
+      el('p', impact + ' · ' + (item.date ?? 'Living roadmap')), citation(item));
+    return card;
   }));
-  byId('methodology-citations').replaceChildren(...themes.flatMap(([, id]) => {
+  byId('technology-cards').replaceChildren(...Object.values(technologyScenarios).map(tech => {
+    const card = el('article', undefined, 'evidence-theme');
+    const item = references.get(tech.evidenceId);
+    card.append(el('h3', tech.label), el('strong', tech.measurement), el('p', tech.comparison), citation(item));
+    return card;
+  }));
+  const sourceIds = ['nist-classical', 'ncsc-ai-pq', 'ibm-roadmap', 'secp256k1-estimate', 'nist-pq', 'eth-pq-security', 'bip-360', 'bip-361'];
+  byId('methodology-citations').replaceChildren(...sourceIds.map(id => {
     const item = references.get(id);
-    return item ? [citation(item), document.createTextNode(' ')] : [];
+    return link(item.url, item.title + ' ↗');
   }));
   renderDefenses();
   const list = byId('sources');
@@ -106,15 +114,15 @@ function citation(item) {
 const stages = ['Research', 'Proposal', 'Implementation', 'Testing', 'Activation', 'Adoption'];
 function renderDefenses() {
   const network = byId('network').value;
-  byId('defense-network').textContent = lenses[network].name;
-  const rows = (current?.defenses ?? defenses).filter(item => item.network === network);
+  byId('defense-network').textContent = lenses[network]?.name ?? 'All tracked networks';
+  const rows = (current?.defenses ?? defenses).filter(item => network === 'overview' || item.network === network);
   const items = current?.evidence ?? evidence;
   byId('defense-cards').replaceChildren(...rows.map(item => {
     const source = items.find(entry => entry.id === item.evidenceId);
     const update = items.find(entry => entry.id === item.updateId);
     const row = el('article', undefined, 'defense-row');
     const title = el('div', undefined, 'defense-title');
-    title.append(el('h3', item.title), el('span', item.stage, 'stage'));
+    title.append(el('h3', (network === 'overview' ? lenses[item.network].name + ' · ' : '') + item.title), el('span', item.stage, 'stage'));
     const road = el('ol', undefined, 'defense-rail');
     road.setAttribute('aria-label', 'Protection stages');
     const position = stages.indexOf(item.stage);
