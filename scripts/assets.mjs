@@ -7,6 +7,8 @@ import { initialManifest, readJson, releaseRoot } from '../runner/publication.mj
 const environment = process.argv[2] ?? 'local';
 if (!['local', 'prod'].includes(environment)) throw new Error('invalid_environment');
 const environmentValues = await loadEnvironment(environment);
+const publicConfig = publicConfiguration(environmentValues);
+if (environment !== 'prod') delete publicConfig.gtmId;
 const selected = environment === 'prod' ? 'live' : await readFile('.race/local/selection', 'utf8').catch(error => {
   if (error.code === 'ENOENT') return 'live';
   throw error;
@@ -19,6 +21,16 @@ if (!manifestIsValid(manifest) || manifest.release && manifest.mode !== selected
 const directory = '.race/assets';
 await rm(directory, { recursive: true, force: true });
 await cp('site/static', directory, { recursive: true });
+if (publicConfig.gtmId) {
+  const file = join(directory, '_headers');
+  const headers = await readFile(file, 'utf8');
+  const tagManager = ' https://www.googletagmanager.com';
+  const measurement = tagManager + ' https://*.google-analytics.com';
+  await writeFile(file, headers
+    .replace("script-src 'self';", "script-src 'self'" + tagManager + ';')
+    .replace("img-src 'self' data: blob:;", "img-src 'self' data: blob:" + measurement + ';')
+    .replace("connect-src 'self';", "connect-src 'self'" + measurement + ' https://*.google.com;'));
+}
 const data = join(directory, 'data');
 await mkdir(join(data, 'releases'), { recursive: true });
 const ids = new Set(manifest.history.map(item => item.id));
@@ -33,4 +45,4 @@ for (const id of ids) {
 await writeFile(join(data, 'manifest.json'), JSON.stringify(manifest));
 
 await cp('doc/methodology.md', join(directory, 'methodology.md'));
-await writeFile(join(data, 'public.json'), JSON.stringify(publicConfiguration(environmentValues)));
+await writeFile(join(data, 'public.json'), JSON.stringify(publicConfig));

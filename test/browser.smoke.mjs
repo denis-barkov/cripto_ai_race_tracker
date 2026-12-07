@@ -3,6 +3,7 @@ import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
+import packageInfo from '../package.json' with { type: 'json' };
 
 const base = process.env.RACE_BROWSER_URL ?? 'http://127.0.0.1:4173';
 const screenshotDir = '.local/screenshots';
@@ -31,8 +32,16 @@ test('the observatory works in both themes across viewport sizes', async t => {
       page.setDefaultTimeout(7000);
       const errors = [];
       const outbound = [];
+      const publicConfig = await (await page.request.get(base + '/data/public.json')).json();
+      const gtmUrl = publicConfig.gtmId && publicConfig.site === base + '/'
+        ? 'https://www.googletagmanager.com/gtm.js?id=' + publicConfig.gtmId : null;
+      let gtmLoads = 0;
+      if (gtmUrl) await page.route(url => url.href === gtmUrl, route => {
+        gtmLoads++;
+        return route.fulfill({ contentType: 'application/javascript', body: '' });
+      });
       page.on('pageerror', error => errors.push(error.message));
-      page.on('request', request => { if (!request.url().startsWith(base + '/') && !request.url().startsWith('blob:' + base + '/')) outbound.push(request.url()); });
+      page.on('request', request => { if (request.url() !== gtmUrl && !request.url().startsWith(base + '/') && !request.url().startsWith('blob:' + base + '/')) outbound.push(request.url()); });
       try {
         const response = await page.goto(base);
         assert.match(response.headers()['content-security-policy'] ?? '', /connect-src 'self'/);
@@ -50,6 +59,14 @@ test('the observatory works in both themes across viewport sizes', async t => {
           font.family.includes('Inter Variable') && font.status === 'loaded')), true);
 
         await chart.waitFor();
+        if (gtmUrl) {
+          await page.waitForFunction(() => window.dataLayer?.some(item => item.event === 'gtm.js'));
+          assert.equal(await page.evaluate(() => window.dataLayer.find(item => item.event === 'gtm.js')?.app_version), packageInfo.version);
+          assert.match(response.headers()['content-security-policy'], /script-src 'self' https:\/\/www\.googletagmanager\.com;/);
+          assert.equal(gtmLoads, 1);
+        } else {
+          assert.equal(await page.evaluate(() => typeof window.dataLayer), 'undefined');
+        }
         if (demo) {
           await page.getByText('Simulated data', { exact: true }).waitFor();
           await chart.waitFor();
@@ -284,7 +301,6 @@ test('the observatory works in both themes across viewport sizes', async t => {
         if (!demo) {
           assert.match(caption, /Data updated .*UTC/);
         }
-        const publicConfig = await (await page.request.get(base + '/data/public.json')).json();
         assert.ok(caption.includes(publicConfig.site ?? base));
         if (publicConfig.automaticUpdates === false) {
           assert.equal(await page.locator('#update-label').textContent(), 'Last updated');

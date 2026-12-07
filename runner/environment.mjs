@@ -22,6 +22,11 @@ export function publicConfiguration(values) {
     stripe: ['PUBLIC_STRIPE_URL', 'buy.stripe.com'],
   };
   const config = { author: values.PUBLIC_AUTHOR_NAME?.trim().slice(0, 80) || 'Denis Barkov' };
+  const gtmId = values.PUBLIC_GTM_ID?.trim();
+  if (gtmId) {
+    if (!/^GTM-[A-Z\d]+$/.test(gtmId)) throw new Error('invalid_PUBLIC_GTM_ID');
+    config.gtmId = gtmId;
+  }
   const automation = values.UPDATE_AUTOMATION_ENABLED?.trim();
   if (automation) {
     if (!['true', 'false'].includes(automation)) throw new Error('invalid_UPDATE_AUTOMATION_ENABLED');

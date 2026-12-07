@@ -40,7 +40,11 @@ Pages serves static assets over HTTPS with edge caching and Cloudflare’s inclu
 
 Tag values are configured in the production environment as `TAG_PROJECT=cripto_ai_race_tracker`, `TAG_ENVIRONMENT=production`, `TAG_MANAGED_BY=script`, and `TAG_PURPOSE=blockchain-security-monitoring`. They become the actual `project`, `environment`, `managed-by`, and `purpose` tags. Verify the values through the provisioning command or Manage Account → Resource Tagging. If the tagging API cannot resolve the project, inspect the project under Resource Tagging and confirm the service token has tag write access for this account. The API status and error code are surfaced without credentials. [Cloudflare Resource Tagging](https://developers.cloudflare.com/resource-tagging/how-to/manage-tags/)
 
-Pages Free static hosting costs $0 within its limits. OpenAI has its own usage pricing and the runner defaults to a $3 monthly processing budget. Cloudflare resource labels identify ownership and do not allocate billing. Web Analytics is optional. The built-in Pages integration injects a script, so enabling it would require an explicit CSP and privacy review. [Pages Web Analytics](https://developers.cloudflare.com/pages/how-to/web-analytics/)
+Pages Free static hosting costs $0 within its limits. OpenAI has its own usage pricing and the runner defaults to a $3 monthly processing budget. Cloudflare resource labels identify ownership and do not allocate billing.
+
+### Google Analytics
+
+Set `PUBLIC_GTM_ID` to the published Tag Manager web container ID in `.env.prod`. The tag loads only on the canonical production origin. The static build allows the Google Tag Manager and Analytics hosts in its CSP with the advertising hosts excluded. The app sends `app_version` to the Tag Manager data layer from the package version. Map that data-layer variable to a GA4 event parameter in the container if you want to report on versions. Analytics is disabled when this setting is blank. Redeploy after changing it. [Google Tag Manager data layer](https://developers.google.com/tag-platform/tag-manager/datalayer) · [Google Analytics CSP requirements](https://developers.google.com/tag-platform/security/guides/csp#google_analytics)
 
 ### Cloudflare-hosted scheduler plan
 

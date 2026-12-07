@@ -9,6 +9,7 @@ import { releasePath, manifestIsValid } from '../config/publication.mjs';
 import { repaintRace, updateRace } from './race-controls.mjs';
 import { byId, el, formatDate, fmt, link } from './dom.mjs';
 import { drawCommunityTrend } from './community-trend.mjs';
+import { version } from '../package.json';
 
 const theme = byId('theme');
 let manifest;
@@ -400,6 +401,14 @@ renderCommunity();
 renderPublicFeatures();
 void dataFrom('/data/public.json').then(value => {
   publicConfig = value;
+  if (value.gtmId && location.origin + '/' === value.site) {
+    window.dataLayer ??= [];
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js', app_version: version });
+    const tag = document.createElement('script');
+    tag.async = true;
+    tag.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(value.gtmId);
+    document.head.append(tag);
+  }
   renderUpdateTiming();
   renderPublicFeatures();
 }).catch(() => {});
