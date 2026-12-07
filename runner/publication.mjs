@@ -37,6 +37,22 @@ export async function atomicWrite(file, contents) {
   }
 }
 
+export async function withCycleLock(work) {
+  // The Cloudflare build output is shared within a checkout.
+  await mkdir('.race', { recursive: true });
+  const lock = '.race/cycle.lock';
+  const handle = await open(lock, 'wx', 0o600).catch(error => {
+    if (error.code === 'EEXIST') throw new Error('another_cycle_is_running');
+    throw error;
+  });
+  try {
+    return await work();
+  } finally {
+    await handle.close();
+    await unlink(lock);
+  }
+}
+
 export async function publish({ root, mode, env = {}, now = new Date(), fetcher = fetch, registry = sources,
   correctionEntries = corrections, time = () => new Date() }) {
   if (!['live', 'fixture'].includes(mode)) throw new Error('invalid_mode');

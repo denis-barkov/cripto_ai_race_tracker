@@ -1,11 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawnSync } from 'node:child_process';
-import { mkdir, open, readFile, unlink } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { scheduleAt } from '../config/publication.mjs';
 import { loadEnvironment } from './environment.mjs';
 import { fixtureFetch } from './fixtures.mjs';
-import { atomicWrite, publish, releaseRoot } from './publication.mjs';
+import { deployPages } from '../scripts/deploy.mjs';
+import { atomicWrite, publish, releaseRoot, withCycleLock } from './publication.mjs';
 
 const [command, environment] = process.argv.slice(2);
 const mode = command === 'fixture' ? 'fixture' : 'live';
@@ -21,49 +22,35 @@ async function run(env) {
   return result.manifest.release;
 }
 
-async function cycle(env, lastDeployed) {
-  // The build output is shared by both environments within a checkout.
-  await mkdir('.race', { recursive: true });
-  const lock = '.race/cycle.lock';
-  const handle = await open(lock, 'wx', 0o600).catch(error => {
-    if (error.code === 'EEXIST') throw new Error('another_cycle_is_running');
-    throw error;
-  });
-  try {
+async function cycle(env) {
+  await withCycleLock(async () => {
     const release = await run(env);
-    const deploy = scheduled && environment === 'prod';
-    if (deploy && lastDeployed === release) return release;
-    const result = deploy
-      ? spawnSync(process.execPath, ['scripts/deploy.mjs', 'prod'], { stdio: 'inherit' })
-      : spawnSync('make', ['build', 'ENVIRONMENT=' + environment], { stdio: 'inherit' });
-    if (result.status !== 0) throw new Error(deploy ? 'scheduled_publish_failed' : 'local_build_failed');
-    if (deploy) await atomicWrite(join(releaseRoot(environment, mode), 'private', 'last-deployed'), release);
-    return release;
-  } finally {
-    await handle.close();
-    await unlink(lock);
-  }
+    if (environment === 'prod' && (scheduled || command === 'refresh')) {
+      const lastDeployed = await readFile(join(releaseRoot(environment, mode), 'private', 'last-deployed'), 'utf8')
+        .catch(error => { if (error.code !== 'ENOENT') throw error; });
+      if (lastDeployed !== release) await deployPages(env);
+      return;
+    }
+    const build = spawnSync('make', ['build', 'ENVIRONMENT=' + environment], { stdio: 'inherit' });
+    if (build.status !== 0) throw new Error('local_build_failed');
+  });
 }
 
 try {
-  if (!['live', 'fixture', 'schedule'].includes(command) || !['local', 'prod'].includes(environment) ||
-      command === 'fixture' && environment !== 'local') throw new Error('invalid_runner_arguments');
-  const env = mode === 'fixture' ? {} : await loadEnvironment(environment);
+  if (!['live', 'fixture', 'refresh', 'schedule'].includes(command) || !['local', 'prod'].includes(environment) ||
+      command === 'fixture' && environment !== 'local' || command === 'refresh' && environment !== 'prod') throw new Error('invalid_runner_arguments');
+  let env = mode === 'fixture' ? {} : await loadEnvironment(environment);
   if (!scheduled) {
     await cycle(env);
   } else {
     const shutdown = new AbortController();
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => shutdown.abort());
-    let deployed;
-    if (environment === 'prod') {
-      deployed = await readFile(join(releaseRoot(environment, mode), 'private', 'last-deployed'), 'utf8')
-        .catch(error => { if (error.code !== 'ENOENT') throw error; });
-    }
     while (!shutdown.signal.aborted) {
       try {
-        deployed = await cycle(env, deployed);
+        env = await loadEnvironment(environment);
+        await cycle(env);
       } catch (error) {
-        console.error(JSON.stringify({ event: 'scheduled_run_failed', severity: 'error', environment, reason: /^[a-z_]+$/.test(error.message) ? error.message : 'unexpected_failure' }));
+        console.error(JSON.stringify({ event: 'scheduled_run_failed', severity: 'error', environment, reason: safeReason(error) }));
       }
       if (shutdown.signal.aborted) break;
       const now = new Date();
@@ -75,7 +62,13 @@ try {
     }
   }
 } catch (error) {
-  const reason = /^[a-z_]+$/.test(error.message) ? error.message : 'unexpected_failure';
+  const reason = safeReason(error);
   console.error(JSON.stringify({ event: 'run_failed', severity: 'error', reason }));
   process.exitCode = 1;
+}
+
+function safeReason(error) {
+  if (error.code === 'ERR_ASSERTION') return 'production_verification_failed';
+  if (/^(?:[a-z_]+|Cloudflare [a-z ]+ failed \(HTTP [\d, a-z]+\))$/.test(error.message)) return error.message;
+  return 'unexpected_failure';
 }

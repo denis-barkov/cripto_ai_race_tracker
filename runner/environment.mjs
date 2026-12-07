@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
-import { settings } from '../config/application.mjs';
+import { aiSettings } from '../config/ai.mjs';
 
 const oauthKeys = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN'];
 export const googlePrivateKeys = [...oauthKeys, 'GOOGLE_FORM_ID', 'COMMUNITY_HASH_KEY', 'GOOGLE_SHEETS_ID'];
@@ -22,6 +22,11 @@ export function publicConfiguration(values) {
     stripe: ['PUBLIC_STRIPE_URL', 'buy.stripe.com'],
   };
   const config = { author: values.PUBLIC_AUTHOR_NAME?.trim().slice(0, 80) || 'Denis Barkov' };
+  const automation = values.UPDATE_AUTOMATION_ENABLED?.trim();
+  if (automation) {
+    if (!['true', 'false'].includes(automation)) throw new Error('invalid_UPDATE_AUTOMATION_ENABLED');
+    config.automaticUpdates = automation === 'true';
+  }
   for (const [name, [key, host]] of Object.entries(urls)) {
     const value = values[key]?.trim();
     if (!value) continue;
@@ -51,6 +56,6 @@ export async function loadEnvironment(environment, root = '.') {
     values.UPDATE_CADENCE_HOURS = cadence;
   } else delete values.UPDATE_CADENCE_HOURS;
   publicConfiguration(values);
-  if (values.OPENAI_API_KEY) values.OPENAI_MODEL ||= settings.ai.model;
+  if (values.OPENAI_API_KEY) values.OPENAI_MODEL ||= aiSettings.model;
   return values;
 }

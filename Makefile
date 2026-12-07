@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup build preview demo cron cron-offline cron-loop check test test-browser pages-project deploy
+.PHONY: help setup build preview demo cron cron-offline cron-loop check test test-browser pages-project deploy prod-refresh prod-check prod-test-browser
 export CF_SEND_TELEMETRY := false
 export WRANGLER_SEND_METRICS := false
 PORT ?= 4173
@@ -18,6 +18,9 @@ help:
 	@echo 'make test-browser  Run Chrome checks and save screenshots to .local/screenshots'
 	@echo 'make pages-project ENVIRONMENT=prod   Create or verify the configured Direct Upload project'
 	@echo 'make deploy ENVIRONMENT=prod   Publish the verified static bundle to Cloudflare'
+	@echo 'make prod-refresh ENVIRONMENT=prod   Collect and publish only a changed or pending production release'
+	@echo 'make prod-check ENVIRONMENT=prod     Check HTTPS, current data, history, social card and static boundaries'
+	@echo 'make prod-test-browser ENVIRONMENT=prod   Test the canonical public site in Chrome'
 
 setup:
 	node scripts/setup.mjs
@@ -57,3 +60,12 @@ pages-project:
 
 deploy:
 	node scripts/deploy.mjs $(ENVIRONMENT)
+
+prod-refresh:
+	node runner/cli.mjs refresh $(ENVIRONMENT)
+
+prod-check:
+	node scripts/prod-check.mjs $(ENVIRONMENT)
+
+prod-test-browser:
+	node scripts/prod-check.mjs $(ENVIRONMENT) browser

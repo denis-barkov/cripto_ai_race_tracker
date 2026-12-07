@@ -286,6 +286,10 @@ test('the observatory works in both themes across viewport sizes', async t => {
         }
         const publicConfig = await (await page.request.get(base + '/data/public.json')).json();
         assert.ok(caption.includes(publicConfig.site ?? base));
+        if (publicConfig.automaticUpdates === false) {
+          assert.equal(await page.locator('#update-label').textContent(), 'Last updated');
+          assert.match(await page.locator('#countdown').textContent(), /UTC$/);
+        }
         for (const platform of ['X', 'LinkedIn', 'Reddit']) {
           const social = share.getByRole('link', { name: platform, exact: true });
           assert.equal(await social.getAttribute('target'), '_blank');

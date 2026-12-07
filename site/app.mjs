@@ -341,11 +341,22 @@ function renderArchive() {
 function tick() {
   byId('edition-date').textContent = monthAndYear.format(new Date()) + ' · Independent Security Observatory';
   const output = byId('countdown');
-  if (!manifest) return;
+  if (!manifest || publicConfig.automaticUpdates === false) return;
   const seconds = Math.ceil((Date.parse(manifest.nextScheduled) - Date.now()) / 1000);
   output.textContent = seconds <= 0 ? 'Update overdue' : [
     Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60,
   ].map(value => String(value).padStart(2, '0')).join(':');
+}
+
+function renderUpdateTiming() {
+  const manual = publicConfig.automaticUpdates === false;
+  byId('update-label').textContent = manual ? 'Last updated' : 'Next scheduled update';
+  byId('last-update').hidden = manual;
+  byId('last-update').textContent = manifest?.lastPublished ? 'Published ' + formatDate(manifest.lastPublished) : 'Awaiting first publication';
+  byId('next-update').textContent = manual ? 'Updates are published manually.'
+    : manifest ? 'Scheduled ' + formatDate(manifest.nextScheduled) : '';
+  if (manual) byId('countdown').textContent = manifest?.lastPublished ? formatDate(manifest.lastPublished) : 'Unavailable';
+  else tick();
 }
 
 async function refresh() {
@@ -366,9 +377,8 @@ async function refresh() {
     manifest = result;
     notice.hidden = result.mode !== 'unpublished';
     byId('demo-tag').hidden = result.mode !== 'fixture';
-    notice.textContent = 'The first scheduled collection is pending. Curated evidence remains available below.';
-    byId('last-update').textContent = result.lastPublished ? 'Published ' + formatDate(result.lastPublished) : 'Awaiting first publication';
-    byId('next-update').textContent = 'Scheduled ' + formatDate(result.nextScheduled);
+    notice.textContent = 'The first collection is pending. Curated evidence remains available below.';
+    renderUpdateTiming();
     if (updated) {
       updateRace(current);
       renderEvidence();
@@ -376,11 +386,10 @@ async function refresh() {
       renderCommunity();
       renderPublicFeatures();
     }
-    tick();
   } catch {
     notice.hidden = false;
     notice.textContent = current ? 'Update check failed. Showing the last loaded snapshot.' : 'The current snapshot could not be loaded. Curated evidence remains available.';
-    if (!manifest) byId('countdown').textContent = 'Schedule unavailable';
+    if (!manifest) byId('countdown').textContent = 'Unavailable';
   } finally { polling = false; }
 }
 
@@ -389,7 +398,11 @@ updateRace();
 renderEvidence();
 renderCommunity();
 renderPublicFeatures();
-void dataFrom('/data/public.json').then(value => { publicConfig = value; renderPublicFeatures(); }).catch(() => {});
+void dataFrom('/data/public.json').then(value => {
+  publicConfig = value;
+  renderUpdateTiming();
+  renderPublicFeatures();
+}).catch(() => {});
 void refresh();
 setInterval(tick, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });

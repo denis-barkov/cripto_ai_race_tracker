@@ -345,3 +345,43 @@ test('linked Sheets results are aggregated privately and remain dated when the s
   assert.deepEqual(changedSource, { status: 'unavailable', formUrl: null });
   assert.doesNotMatch(JSON.stringify(stale), /example\.test|private-token|linked-sheet|secret-sentinel/);
 });
+
+test('production smoke check requires the expected live snapshot, canonical assets and private 404s', async () => {
+  const { checkProduction } = await import('../scripts/prod-check.mjs');
+  const site = 'https://crypto-race.example/';
+  const id = 'a'.repeat(24);
+  const previous = 'b'.repeat(24);
+  const slot = '2026-12-06T00:00:00.000Z';
+  const publishedAt = '2026-12-06T00:01:00.000Z';
+  const manifest = { schema: 1, mode: 'live', release: id, lastPublished: publishedAt,
+    cadenceHours: 12, nextScheduled: scheduleAt(new Date(slot)).next, history: [
+      { id: previous, date: slot }, { id, date: publishedAt },
+    ] };
+  const release = { mode: 'live', slot, publishedAt, counts: { succeeded: 23 }, extractions: [],
+    community: { status: 'unconfigured' } };
+  const responses = {
+    '/': () => new Response('<link rel="canonical" href="' + site + '"><meta property="og:image" content="' + site +
+      'share-card.png"><link href="/assets/site.css"><script src="/assets/site.js"></script>', {
+      headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': "frame-ancestors 'none'" },
+    }),
+    '/data/public.json': () => Response.json({ site }),
+    '/data/manifest.json': () => Response.json(manifest),
+    ['/data/releases/' + id + '.json']: () => Response.json(release),
+    ['/data/releases/' + previous + '.json']: () => Response.json({ mode: 'live' }),
+    '/assets/site.css': () => new Response('', { headers: { 'Content-Type': 'text/css' } }),
+    '/assets/site.js': () => new Response('', { headers: { 'Content-Type': 'text/javascript' } }),
+    '/share-card.png': () => new Response('', { headers: { 'Content-Type': 'image/png' } }),
+  };
+  const fetcher = async url => responses[url.pathname]?.() ?? new Response(null, { status: 404 });
+  const expected = structuredClone(manifest);
+  const result = await checkProduction(site, { expected, fetcher, fresh: false });
+  assert.equal(result.release, id);
+  assert.equal(result.history, 2);
+  await assert.rejects(checkProduction(site, { expected, fetcher }), /update is overdue/);
+  await assert.rejects(checkProduction(site, { expected: { ...expected, release: previous }, fetcher, fresh: false }), /Deployed release/);
+  release.demo = {};
+  await assert.rejects(checkProduction(site, { expected, fetcher, fresh: false }), /excludes demo data/);
+  delete release.demo;
+  responses['/.env.prod'] = () => new Response('');
+  await assert.rejects(checkProduction(site, { expected, fetcher, fresh: false }), /\.env\.prod/);
+});

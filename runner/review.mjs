@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { XMLParser } from 'fast-xml-parser';
 import { editorialDevelopments, quantumRoadmap, quantumStudy, reportedQuantity } from '../config/science.mjs';
 import { request, safeFailure } from './http.mjs';
-import { settings } from '../config/application.mjs';
+import { aiSettings } from '../config/ai.mjs';
 
 const fields = {
   relevant: { type: 'boolean' },
@@ -39,17 +39,17 @@ export function reviewSettings(env) {
     }
     return value;
   };
-  const model = env.OPENAI_MODEL || settings.ai.model;
-  const standard = model === settings.ai.model;
+  const model = env.OPENAI_MODEL || aiSettings.model;
+  const standard = model === aiSettings.model;
   return {
     model,
-    documents: number('DOCUMENTS_PER_RUN', settings.ai.documents, 1, 30),
-    output: number('OUTPUT_TOKENS', settings.ai.output, 250, 3000),
-    timeout: number('TIMEOUT_MS', settings.ai.timeout, 1000, 60000),
-    retry: number('RETRY_LIMIT', settings.ai.retry, 0, 2),
-    budget: number('MONTHLY_BUDGET_USD', settings.ai.budget, 0.01, 5, false),
-    inputRate: number('INPUT_USD_PER_MILLION', standard ? settings.ai.inputRate : NaN, 0.001, 100, false),
-    outputRate: number('OUTPUT_USD_PER_MILLION', standard ? settings.ai.outputRate : NaN, 0.001, 250, false),
+    documents: number('DOCUMENTS_PER_RUN', aiSettings.documents, 1, 30),
+    output: number('OUTPUT_TOKENS', aiSettings.output, 250, 3000),
+    timeout: number('TIMEOUT_MS', aiSettings.timeout, 1000, 60000),
+    retry: number('RETRY_LIMIT', aiSettings.retry, 0, 2),
+    budget: number('MONTHLY_BUDGET_USD', aiSettings.budget, 0.01, 5, false),
+    inputRate: number('INPUT_USD_PER_MILLION', standard ? aiSettings.inputRate : NaN, 0.001, 100, false),
+    outputRate: number('OUTPUT_USD_PER_MILLION', standard ? aiSettings.outputRate : NaN, 0.001, 250, false),
   };
 }
 
@@ -76,7 +76,7 @@ export function extractText(html) {
   const stripped = html.replace(/<!--[\s\S]*?-->|<(script|style|nav|footer|svg)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
   const body = stripped.match(/<(?:article|main)\b[^>]*>([\s\S]*?)<\/(?:article|main)>/gi)?.join(' ') || stripped;
   const text = body.replace(/<[^>]+>/g, ' ').replace(/</g, '&lt;');
-  return normalize(entities.parse('<text>' + text + '</text>').text || '').slice(0, settings.ai.contentChars);
+  return normalize(entities.parse('<text>' + text + '</text>').text || '').slice(0, aiSettings.contentChars);
 }
 
 export function validatedEvidence(value, document, text, now) {
@@ -123,7 +123,7 @@ export async function reviewEvidence({ findings, registry, env, previous, now, f
       const body = JSON.stringify({
         model: config.model, instructions, input: JSON.stringify({ ...document, content }),
         max_output_tokens: config.output, text: { format }, store: false,
-        ...(config.model === settings.ai.model ? { reasoning: { effort: 'none' } } : {}),
+        ...(config.model === aiSettings.model ? { reasoning: { effort: 'none' } } : {}),
       });
       // UTF-8 bytes plus envelope allowance conservatively overestimate input tokens for text.
       const reserve = Math.ceil((Buffer.byteLength(body) + 2048) * config.inputRate + config.output * config.outputRate);

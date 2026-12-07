@@ -8,7 +8,7 @@ The Crypto Race follows AI, quantum computing, and blockchain security, with Bit
 
 An independent educational project by **Denis Barkov**. For corrections, ideas, or collaboration, use the creator’s contact link on the site when available. The site does not provide investment recommendations. [Scientific methodology](doc/methodology.md) · [MIT license](LICENSE) · [Inter font license](site/static/fonts/OFL-Inter.txt)
 
-## Run locally · 0.5.2v
+## Run locally · 1.0.0v
 
 Use Node.js 24.22 or another version supported by the pinned Cloudflare CLI (`^22.23.0`, `^24.22.0`, or `^26.12.0`). The browser application uses Vite, standard HTML, CSS, JavaScript, and Canvas. The same audited static files are served through the Cloudflare runtime locally and prepared for Cloudflare Pages Direct Upload. A private Node.js runner handles all collection, OpenAI calls, and release creation.
 
@@ -21,6 +21,8 @@ make preview
 Open `http://127.0.0.1:4173`. Restart the preview after rebuilding. `make demo` switches the local bundle to synthetic history and survey results. A production build only accepts live releases. `make check`, `make test`, and `make test-browser` verify the build, calculation and publishing behavior, and Chrome journeys respectively. Successful Chrome checks replace previous PNGs in the Git-ignored `.local/screenshots/` folder. Use `RACE_SCREENSHOTS=0` to leave the screenshots untouched.
 
 Only `local` and `prod` exist. The runner loads ignored `.env` and then the selected `.env.<environment>`. `make setup` creates missing files from tracked examples without overwriting existing files. Public links are optional. OpenAI, Google, and Cloudflare credentials stay private. The feed monitor and reviewed launch model work without Google or OpenAI. Source-backed automated extraction requires `OPENAI_API_KEY`. See the [operations guide](doc/operations.md) for prices, configuration, scheduler, and deployment commands.
+
+The public production site is [crypto-race.pages.dev](https://crypto-race.pages.dev/). See the [Pages deployment and verification commands](doc/operations.md#cloudflare-pages-deployment).
 
 The monitor checks 20 public feeds and three Mempool.space endpoints. The published Bitcoin context metrics are USD price, block height, and pending transactions. Scientific chart defaults use reviewed circuit estimates and IBM roadmap targets. Compatible demonstrated hardware data and measured migration rates remain unavailable. Source-backed Luna extracts appear separately from reviewed observations and model parameters. The default schedule is 00:00 and 12:00 UTC.
 
@@ -52,7 +54,7 @@ Public does not mean unlicensed: publish normalized facts, permitted excerpts an
 
 ## User experience
 
-The live site opens on the quantum roadmap chart with simulator controls at the top of the workspace. **What’s happened** is a dated timeline of published lab results, attack estimates, and upgrade plans. All four future scenarios share a calendar and chart layout. Auto-fit Crossover is selected by default. Choose a fixed 10, 25, 50 or 100-year timeline to compare scenarios over the same period. Silicon starts with an illustrative 10% annual growth and Silicon + AI adds an optional 1,000× shortcut. The quantum pair uses published roadmap targets and hypothetical growth. Verified, workload-matched lab results appear in What’s happened when the next snapshot includes them. Each view has one main guide, and Share the forecast exports the selected chart and defense milestones, with the current assumptions in the prepared post. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The countdown displays the next scheduled update, with the last successful publication in its details.
+The live site opens on the quantum roadmap chart with simulator controls at the top of the workspace. **What’s happened** is a dated timeline of published lab results, attack estimates, and upgrade plans. All four future scenarios share a calendar and chart layout. Auto-fit Crossover is selected by default. Choose a fixed 10, 25, 50 or 100-year timeline to compare scenarios over the same period. Silicon starts with an illustrative 10% annual growth and Silicon + AI adds an optional 1,000× shortcut. The quantum pair uses published roadmap targets and hypothetical growth. Verified, workload-matched lab results appear in What’s happened when the next snapshot includes them. Each view has one main guide, and Share the forecast exports the selected chart and defense milestones, with the current assumptions in the prepared post. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The site shows the last publication during manual operation and a countdown once automated updates are enabled.
 
 ## Cloudflare: free-tier protection policy
 
@@ -100,4 +102,4 @@ Prefer keyless RSS, public APIs and repositories; manually configure only necess
 
 ## Open decisions
 
-The Pages project, deployment credentials, public domain, and custom-zone protection settings require launch configuration. Pages’ built-in caching and protections are used for the initial pages.dev host. Scientific crossover models need validation against compatible research and hardware data. Google Forms supports account-level rather than person-level deduplication; its real-time submission restrictions remain limited. No security guarantee or universal blockchain attack probability is implied.
+The Pages project uses the Cloudflare-assigned hostname. Cloudflare-hosted scheduling is planned separately from the static website. A custom domain and zone-specific controls are optional future configuration. Scientific crossover models need validation against compatible research and hardware data. Google Forms supports account-level rather than person-level deduplication; its real-time submission restrictions remain limited. No security guarantee or universal blockchain attack probability is implied.
