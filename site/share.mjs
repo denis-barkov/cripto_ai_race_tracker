@@ -45,6 +45,10 @@ function paintSummary({ title, scenario, timestamp, url, stories }) {
   context.roundRect(48, 39, 8, 42, 4);
   context.fill();
   write(title, 74, 74, 50);
+  if (scenario?.assumptions) {
+    const { window, defenseLabel, defenseDates, customDefense } = scenario.assumptions;
+    write([scenario.label, window, customDefense ? defenseDates : defenseLabel].join(' · '), 74, 113, 23, '--muted');
+  }
   if (scenario?.kind === 'quantum' || scenario?.kind === 'conventional' || scenario?.kind === 'measured') {
     const height = stories.length ? 310 : 365;
     const chart = document.createElement('canvas');
@@ -109,13 +113,19 @@ async function openShare(general) {
   const title = 'The Crypto Race · AI vs. ' + label;
   const scenario = general ? null : shareScenario();
   const timestamp = release?.mode === 'live' && release.publishedAt ? formatDate(release.publishedAt) : '';
-  byId('share-title').textContent = general ? 'Share Project' : 'Share the Current Race';
+  byId('share-title').textContent = general ? 'Share Project' : byId('share-race-label').textContent;
+  const assumptions = scenario?.assumptions;
+  const result = scenario?.summary?.title ?? (scenario?.crossing
+    ? 'The lines meet in this model · ' + timelineLabel(scenario.origin, scenario.crossing.year, scenario.projection.at(-1).year)
+    : 'The lines stay apart in this time window.');
+  const forecast = scenario?.projection?.length
+    ? [scenario.label, scenario.badge, result].join(' · ')
+    : scenario?.label ?? 'Explore the latest research.';
   post.value = general
     ? 'The Crypto Race tracks AI, quantum computing and blockchain security. Explore the evidence and run your own scenario.\n' + url
-    : [title, scenario?.projection?.length ? scenario.label + ' · ' + (scenario.summary
-      ? scenario.summary.title + '. ' + scenario.summary.detail
-      : scenario.crossing ? 'The lines meet in this model · ' + timelineLabel(scenario.origin, scenario.crossing.year, scenario.projection.at(-1).year)
-      : 'The lines stay apart in this time window.') : scenario?.label ?? 'Explore the latest research.',
+    : [title, forecast, scenario?.summary?.detail, scenario?.summary?.protection,
+      assumptions && [assumptions.window, assumptions.defenseLabel, assumptions.defenseDates].filter(Boolean).join(' · '),
+      assumptions && assumptions.inputs.filter(Boolean).join(' · '),
       timestamp ? 'Data updated ' + timestamp : '',
       ...headlines.slice(0, 2).map(item => item.title), url].filter(Boolean).join('\n');
   const encode = encodeURIComponent;
@@ -125,7 +135,7 @@ async function openShare(general) {
     anchor.rel = 'noopener noreferrer';
     return anchor;
   };
-  const shortPost = general ? post.value : [title, headlines[0]?.title, url].filter(Boolean).join('\n');
+  const shortPost = general ? post.value : [title, forecast, url].join('\n');
   byId('share-platforms').replaceChildren(
     platform('https://x.com/intent/tweet?text=' + encode(shortPost), 'X'),
     platform('https://www.linkedin.com/sharing/share-offsite/?url=' + encode(url), 'LinkedIn'),

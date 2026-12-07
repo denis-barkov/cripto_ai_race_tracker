@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { chromium } from 'playwright';
@@ -58,7 +58,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
           await chart.waitFor();
           assert.equal(await future.getAttribute('aria-pressed'), 'true');
           if (desktop || name === 'mobile-large') await capture(name + '-dark', page);
-          const chartHelp = page.getByText('How the chart and defense plan work', { exact: true });
+          const chartHelp = page.getByText('How the chart works', { exact: true });
           await page.getByRole('heading', { name: 'Simulate your own scenario' }).waitFor();
           assert.equal(await page.locator('#explore .info-disclosure').count(), 1);
           assert.equal(await page.locator('#chart-guide-text').isVisible(), false);
@@ -71,7 +71,6 @@ test('the observatory works in both themes across viewport sizes', async t => {
           await history.getByRole('link', { name: /Bitcoin contributors propose/ }).first().waitFor();
           assert.equal(await page.locator('#published-resources').isVisible(), false);
           assert.equal(await page.locator('#explore').isVisible(), false);
-          if (desktop) await capture('observed-milestones', history);
         }
         const checkFit = async () => {
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -101,17 +100,27 @@ test('the observatory works in both themes across viewport sizes', async t => {
 
         const technology = page.getByRole('group', { name: 'Technology scenario' });
         const output = page.locator('#quick-result');
-        const shareButton = page.locator('.race-head').getByRole('button', { name: 'Share the Current Race' });
+        const shareButton = page.getByRole('button', { name: 'Share the forecast' });
         await technology.getByRole('button', { name: 'Silicon Computing', exact: true }).click();
         await chart.waitFor();
-        const horizonAtStart = await page.getByLabel('Timeline', { exact: true }).inputValue();
+        const timelineControl = page.getByLabel('Timeline', { exact: true });
+        assert.equal(await timelineControl.inputValue(), 'auto');
+        assert.match(await page.locator('#chart-date option').last().textContent(), /years from start/);
+        assert.equal(await page.locator('#chart-text').isVisible(), false);
+        const today = await page.locator('.current-position').boundingBox();
+        const plot = await chart.boundingBox();
+        assert.ok(today.y >= plot.y + plot.height);
+        const controls = await page.locator('.scenario-selects select').evaluateAll(selects => selects.map(select =>
+          ({ width: select.getBoundingClientRect().width, fontSize: getComputedStyle(select).fontSize })));
+        assert.ok(Math.abs(controls[0].width - controls[1].width) < 1);
+        assert.equal(controls[0].fontSize, controls[1].fontSize);
+        const horizonAtStart = '25';
+        await timelineControl.selectOption(horizonAtStart);
         const firstYear = await page.locator('#chart-date option').first().textContent();
         const beforeSpeedup = await page.locator('#classical-duration').textContent();
         const beforeClassical = await chart.evaluate(element => element.toDataURL());
         const advanced = page.locator('#advanced');
         const fitCrossover = page.locator('#fit-crossover');
-        const timelineControl = page.getByLabel('Timeline', { exact: true });
-        assert.equal(horizonAtStart, '25');
         assert.equal(await advanced.getAttribute('open'), null);
         assert.match(await output.textContent(), /^About .* years from now$/);
         assert.match(await page.locator('#outcome-summary').textContent(), /Outside the selected window/);
@@ -120,19 +129,17 @@ test('the observatory works in both themes across viewport sizes', async t => {
         await guide.getByText(/each tenfold increase/).waitFor();
         await guide.getByRole('link', { name: 'Full methodology ↗' }).waitFor();
         await guide.locator('summary').press('Enter');
-        if (desktop) await capture('silicon-shared-timeline', page.locator('.race-panel'));
         await fitCrossover.click();
         assert.equal(await timelineControl.inputValue(), 'auto');
-        assert.match(await page.locator('#chart-window').textContent(), /Auto-fit.*scale varies by scenario/);
         await page.getByText(/Lines meet in this model/).waitFor();
         assert.doesNotMatch(await page.locator('#outcome-summary').textContent(), /Outside/);
-        if (desktop || name === 'mobile-large') await capture(name + '-silicon-auto-fit', page.locator('.race-panel'));
+        if (desktop) await capture('desktop-silicon-auto-fit', page.locator('.race-panel'));
         await advanced.locator('summary').press('Enter');
         assert.equal(await page.locator('#ordinary-growth').inputValue(), '10');
         await page.locator('#ordinary-growth').press('Home');
         assert.equal(await output.textContent(), 'No crossover at these settings');
         assert.equal(await fitCrossover.isVisible(), false);
-        assert.match(await page.locator('#chart-window').textContent(), /no crossover to fit/);
+        assert.equal(await page.locator('#forecast-events').getByText(/Lines meet in this model/).count(), 0);
         await page.locator('#ordinary-growth').fill('10');
         await advanced.locator('summary').press('Enter');
         await timelineControl.selectOption(horizonAtStart);
@@ -146,7 +153,6 @@ test('the observatory works in both themes across viewport sizes', async t => {
         await shortcut.selectOption('1000');
         await page.getByText('Work needed without AI', { exact: true }).waitFor();
         assert.equal(await page.getByRole('list', { name: 'Published milestones' }).isVisible(), false);
-        if (desktop) await capture('ai-research', page.locator('.race-body'));
         await shareButton.click();
         const share = page.getByRole('dialog');
         await share.getByRole('img', { name: /Silicon \+ AI/ }).waitFor();
@@ -188,7 +194,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
         }
         await horizon.selectOption('auto');
         await page.getByText(/Lines meet in this model/).waitFor();
-        assert.match(await page.locator('#chart-window').textContent(), /Auto-fit · 10 years/);
+        assert.equal(await timelineYear(timeline.locator('option').last()) - await timelineYear(timeline.locator('option').first()), 10);
         await horizon.selectOption('10');
         assert.equal(await output.textContent(), beforeActivation);
         await defensePlan.selectOption('timely');
@@ -215,18 +221,10 @@ test('the observatory works in both themes across viewport sizes', async t => {
         const beforeEfficiency = await chart.evaluate(element => element.toDataURL());
         await page.locator('#quick-reduction').press('End');
         assert.notEqual(await chart.evaluate(element => element.toDataURL()), beforeEfficiency);
-        if (desktop || name === 'mobile-large') {
-          await page.evaluate(() => window.scrollTo(0, 0));
-          await capture(name + '-simulation', desktop ? page.locator('.race-panel') : page);
-          if (!desktop) {
-            await page.locator('#scenario-controls').scrollIntoViewIfNeeded();
-            await capture('mobile-simulation-controls', page);
-          }
-        }
-
         const requirement = page.locator('#quick-requirement');
         await requirement.fill('');
         assert.equal(await chart.isVisible(), false);
+        assert.equal(await shareButton.isDisabled(), true);
         await requirement.fill('2000');
         assert.equal(await chart.isVisible(), true);
         await page.getByRole('button', { name: 'Reset custom settings', exact: true }).click();
@@ -241,7 +239,6 @@ test('the observatory works in both themes across viewport sizes', async t => {
         assert.equal(await chart.isVisible(), false);
         assert.equal(await output.isVisible(), false);
         assert.equal(await page.locator('#network-overview article').count(), 2);
-        if (desktop) await capture('blockchain-overview', page.locator('.race-panel'));
         await page.getByLabel('Network', { exact: true }).selectOption('ethereum');
         if (demo) assert.equal(await page.locator('#readout-capability').textContent(), '317');
 
@@ -258,14 +255,12 @@ test('the observatory works in both themes across viewport sizes', async t => {
         }
         await page.getByText('Latest development and next steps').first().click();
         await page.getByRole('link', { name: 'Ethereum Improvement Proposals' }).waitFor();
-        if (desktop) await capture('defenses-and-community', page.locator('.dashboard-row'));
         await page.locator('#methodology summary').click();
         assert.equal(await page.locator('#methodology').getAttribute('open'), '');
         const source = page.locator('#methodology').getByRole('link', { name: 'NCSC reviews AI-assisted cryptography research' });
         assert.match(await source.getAttribute('href'), /^https:\/\/www\.ncsc\.gov\.uk\//);
         await page.getByText('Compare classical, AI and quantum computing', { exact: true }).click();
         assert.equal(await page.locator('#technology-cards article').count(), 4);
-        if (desktop) await capture('race-intelligence', page.locator('#research-basis'));
         if (desktop && !demo) {
           assert.equal(await page.locator('#personal-contact').isVisible(), false);
           await page.getByText('About this view', { exact: true }).click();
@@ -308,14 +303,33 @@ test('the observatory works in both themes across viewport sizes', async t => {
           await socialPage.close();
           await page.context().unroute(socialRoute);
           const before = await pixels();
-          await capture('share-roadmap', exportImage);
           await share.getByRole('button', { name: 'Close' }).click();
           await technology.getByRole('button', { name: 'Quantum + AI', exact: true }).click();
-          await page.getByRole('button', { name: 'Share the Current Race' }).click();
-          if (!demo) await share.getByRole('img', { name: /Quantum \+ AI/ }).waitFor();
+          await shareButton.click();
+          await share.getByRole('img', { name: /Quantum \+ AI/ }).waitFor();
           const after = await pixels();
           assert.notEqual(after, before);
-          await capture('share-accelerated', exportImage);
+          await share.getByRole('button', { name: 'Close' }).click();
+          await defensePlan.selectOption('none');
+          await shareButton.click();
+          const withoutUpgrade = await pixels();
+          assert.notEqual(withoutUpgrade, after);
+          const customPost = share.getByRole('textbox', { name: 'Prepared post' });
+          assert.match(await customPost.inputValue(), /No effective upgrade/);
+          await share.getByRole('button', { name: 'Close' }).click();
+          await horizon.selectOption('50');
+          await shareButton.click();
+          const longer = await pixels();
+          assert.notEqual(longer, withoutUpgrade);
+          assert.match(await customPost.inputValue(), /50 years/);
+          await share.getByRole('button', { name: 'Close' }).click();
+          if (!(await growth.isVisible())) await advanced.locator('summary').click();
+          await growth.press('Home');
+          await shareButton.click();
+          assert.notEqual(await pixels(), longer);
+          assert.match(await customPost.inputValue(), /0% growth per year/);
+          assert.match(await customPost.inputValue(), /Quantum \+ AI/);
+          await capture('share-custom-forecast', exportImage);
         }
         await share.getByRole('button', { name: 'Close' }).click();
 
@@ -330,14 +344,10 @@ test('the observatory works in both themes across viewport sizes', async t => {
           await technology.getByRole('button', { name: label, exact: true }).click();
           await chart.waitFor();
           await checkFit();
-          assert.equal(await timelineControl.inputValue(), '25');
+          assert.equal(await timelineControl.inputValue(), 'auto');
         }
         if (desktop) await capture('future-scenarios-light', page.locator('.race-panel'));
         await observed.click();
-        if (desktop || name === 'mobile-large') {
-          await page.evaluate(() => window.scrollTo(0, 0));
-          await capture(name + '-light', page);
-        }
 
         if (desktop) {
           if (manifest.release) {
@@ -417,7 +427,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
           await page.route('**/data/manifest.json', route => route.abort());
           await page.reload();
           await page.getByRole('status').filter({ hasText: 'current snapshot could not be loaded' }).waitFor();
-          await page.getByRole('button', { name: 'Share the Current Race' }).click();
+          await page.getByRole('button', { name: 'Share evidence' }).click();
           await page.getByRole('img', { name: /Shareable race summary.*Published milestones/ }).waitFor();
           await page.getByRole('link', { name: 'Download image' }).waitFor();
           await page.getByRole('button', { name: 'Close' }).click();
@@ -432,5 +442,8 @@ test('the observatory works in both themes across viewport sizes', async t => {
   if (passed === viewports.length && screenshots.size) {
     await mkdir(screenshotDir, { recursive: true });
     await Promise.all([...screenshots].map(([name, contents]) => writeFile(join(screenshotDir, name), contents)));
+    const prior = await readdir(screenshotDir, { withFileTypes: true });
+    await Promise.all(prior.filter(entry => entry.isFile() && /\.png$/i.test(entry.name) && !screenshots.has(entry.name))
+      .map(entry => unlink(join(screenshotDir, entry.name))));
   }
 });

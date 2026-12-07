@@ -50,22 +50,24 @@
           <button type="button" id="observed" aria-pressed="true">What’s happened</button>
           <button type="button" id="future" aria-pressed="false">Future outlook</button>
         </div>
-        <button type="button" class="primary" id="share-race" aria-label="Share the Current Race">Share</button>
+        <button type="button" class="primary" id="share-race">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+          <span id="share-race-label">Share evidence</span>
+        </button>
       </header>
       <div class="technology-strip" id="technologies">
         <div class="technology-label"><span class="overline">Explore the race</span></div>
         <div class="technology-options" id="preset-group" role="group" aria-label="Technology scenario"></div>
       </div>
-      <div class="current-position"><strong>Today</strong> AI already helps researchers on conventional chips. Its speedup against these signatures is still unknown. <a href="#ai-disclosure" id="ai-evidence-link">See what AI has found ↗</a> <button id="measured-update" class="button-link" type="button" hidden>See comparable lab results ↗</button></div>
       <div class="race-body" id="race-body">
         <aside class="workspace" id="explore" aria-labelledby="explore-title" hidden>
           <div class="wizard-top">
           <div class="wizard-heading"><h3 id="explore-title">Simulate your own scenario</h3><a href="#scenario-controls" class="fine-tune-link">Fine-tune ↓</a></div>
           <div id="wizard-guide">
-            <details class="inline-details info-disclosure" id="race-guide"><summary id="guide-title">How this view works</summary><p id="chart-guide-text"></p><p id="calculation-text"></p><div id="calculation-sources"></div></details>
+            <details class="inline-details info-disclosure" id="race-guide"><summary id="guide-title">How the chart works</summary><p id="chart-guide-text"></p><p id="calculation-text"></p><div id="calculation-sources"></div></details>
           </div>
           <div class="scenario-selects">
-            <label for="defense-plan">Defense plan <select id="defense-plan"></select></label>
+            <div><label for="defense-plan">Defense plan</label><select id="defense-plan"></select></div>
             <div><label for="quick-horizon">Timeline</label><select id="quick-horizon"></select></div>
           </div>
           </div>
@@ -97,7 +99,7 @@
           <div id="network-overview" class="network-overview" hidden></div>
           <div id="signature-chart">
             <div class="chart-toolbar">
-              <div><h3 id="resource-title"></h3><p class="chart-caption" id="chart-text"></p><p class="chart-caption" id="chart-units"></p><p class="chart-caption" id="chart-window" hidden></p></div>
+              <div><h3 id="resource-title"></h3><p class="chart-caption" id="chart-text" hidden></p></div>
               <div class="segmented compact" id="range-group" aria-label="History range" hidden>
                 <button type="button" data-range="6" aria-pressed="false">6M</button>
                 <button type="button" data-range="12" aria-pressed="true">1Y</button>
@@ -105,7 +107,8 @@
             </div>
             <ol id="research-timeline" class="research-timeline" aria-label="Published milestones" hidden></ol>
             <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i><span id="capability-key">Computing power</span></span><span><i class="line-key defense"></i><span id="threshold-key">Power an attack may need</span></span><span id="baseline-key" hidden><i class="line-key baseline"></i> Work needed without AI</span><span id="envelope-key" hidden><i class="line-key band"></i> Range of model estimates</span></div>
-            <canvas id="race-canvas" height="330" role="img" aria-label="Resource comparison chart" aria-describedby="chart-text chart-units chart-window chart-readout" hidden></canvas>
+            <span id="chart-reading" class="visually-hidden"></span>
+            <canvas id="race-canvas" height="330" role="img" aria-label="Resource comparison chart" aria-describedby="chart-reading chart-readout" hidden></canvas>
             <div class="timeline" id="scrubber" hidden>
               <div><label for="chart-point" id="point-label">Inspect date</label><input id="chart-point" type="range" min="0" max="1" step="1" value="1"><label for="chart-date" class="visually-hidden">Chart date or year</label><select id="chart-date"></select></div>
               <div id="chart-readout" class="readout"><span id="readout-date"></span><span><i class="line-key ability"></i><span id="capability-label">Computing power</span> <strong id="readout-capability"></strong></span><span><i class="line-key defense"></i><span id="threshold-label">Power an attack may need</span> <strong id="readout-threshold"></strong></span></div>
@@ -129,24 +132,25 @@
           </div>
         </div>
       </div>
+      <div class="current-position"><strong>Today</strong> AI helps with research. Its impact on these signatures is still unknown. <a href="#ai-disclosure" id="ai-evidence-link">See what AI has found ↗</a> <button id="measured-update" class="button-link" type="button" hidden>See comparable lab results ↗</button></div>
     </section>
     <section class="panel section latest" id="latest-panel" aria-labelledby="latest-title" hidden>
       <div id="latest-content" hidden><h2 id="latest-title">Latest developments</h2><ul id="latest-stories"></ul></div>
     </section>
     <section class="panel section intelligence" id="research-basis" aria-labelledby="research-title">
-      <header class="section-heading"><div><p class="overline">Race intelligence</p><h2 id="research-title">What moves the race</h2></div></header>
+      <header class="section-heading"><div><h2 id="research-title">What moves the race</h2></div></header>
       <div class="evidence-themes" id="race-intelligence"></div>
       <details class="disclosure" id="technology-comparison"><summary>Compare classical, AI and quantum computing</summary><div id="technology-cards" class="technology-cards"></div></details>
     </section>
     <div class="dashboard-row">
       <section class="panel section" id="defenses" aria-labelledby="defenses-title">
-        <header class="section-heading"><div><p class="overline">Protection roadmap</p><h2 id="defenses-title">Blockchain defenses</h2></div><strong id="defense-network" class="network-label">Bitcoin</strong></header>
+        <header class="section-heading"><div><h2 id="defenses-title">Blockchain defenses</h2></div><strong id="defense-network" class="network-label">Bitcoin</strong></header>
         <details class="inline-details info-disclosure"><summary>How close are upgrades to reaching users?</summary><p>A proposal is an idea. Testing checks whether the upgrade works. A usable upgrade still needs people to switch before it protects their activity.</p></details>
         <div id="defense-cards"></div>
         <details class="disclosure info-disclosure"><summary>Bitcoin network activity</summary><p>These readings show market price and network activity. They do not measure how hard Bitcoin’s signatures are to break.</p><div id="metrics" class="metric-grid"></div></details>
       </section>
       <section class="panel section" id="community" aria-labelledby="community-title" hidden>
-        <header class="section-heading"><div><p class="overline">Public sentiment</p><h2 id="community-title">Community pulse</h2></div><a id="form-link" class="primary" target="_blank" rel="noopener noreferrer" hidden>Share today’s opinion ↗</a><span id="community-demo-tag" class="tag" hidden>Simulated opinions</span></header>
+        <header class="section-heading"><div><h2 id="community-title">Community pulse</h2></div><a id="form-link" class="primary" target="_blank" rel="noopener noreferrer" hidden>Share today’s opinion ↗</a><span id="community-demo-tag" class="tag" hidden>Simulated opinions</span></header>
         <div class="community-head">
           <span>Who will be ahead by 2035?</span>
           <label for="community-day" class="visually-hidden">Community day</label><select id="community-day" hidden></select>
@@ -162,7 +166,7 @@
       </section>
     </div>
     <section class="panel section evidence" id="evidence" aria-labelledby="evidence-title">
-      <header class="section-heading"><div><p class="overline">Sources and assumptions</p><h2 id="evidence-title">Evidence &amp; intelligence</h2></div></header>
+      <header class="section-heading"><div><h2 id="evidence-title">Evidence &amp; intelligence</h2></div></header>
       <details class="disclosure" id="evidence-library"><summary>Research milestones and primary sources</summary><div id="evidence-cards"></div></details>
       <details class="disclosure"><summary>Source health and recent findings</summary><p id="source-counts"></p><ul id="sources"></ul><ul id="findings"></ul></details>
       <details class="disclosure" id="extraction-library" hidden><summary>Measurements from original sources</summary><ul id="extraction-list"></ul></details>
@@ -188,6 +192,6 @@
     <details class="inline-details"><summary>Privacy</summary><p>The site serves public snapshots. Theme preference stays in your browser. The site has no visitor analytics or accounts. Hosting and any external services you open handle requests under their own policies. If enabled, the optional Google survey verifies accounts and publishes only aggregate results.</p></details>
   </section>
   <footer class="shell footer"><span>The Crypto Race</span><small id="repository" hidden><a id="github-link">Public Project Repository ↗</a> · Contact the creator about contributing.</small><a id="x-link" hidden>Author on X ↗</a><button class="button-link" type="button" id="share-project">Share Project</button><a href="#race">Back to top ↑</a></footer>
-  <dialog id="share-dialog" aria-labelledby="share-title"><h2 id="share-title">Share the Current Race</h2><img id="share-image" alt="" hidden><label for="share-post">Prepared post</label><textarea id="share-post" rows="3" readonly></textarea><div class="share-actions"><button type="button" id="native-share" hidden>Share</button><a id="download-image" download="the-crypto-race.png" hidden>Download image</a><button type="button" id="copy-post">Copy post</button></div><div class="share-actions" id="share-platforms"></div><p class="muted" id="share-status" role="status"></p><button type="button" id="close-share">Close</button></dialog>
+  <dialog id="share-dialog" aria-labelledby="share-title"><h2 id="share-title">Share the forecast</h2><img id="share-image" alt="" hidden><label for="share-post">Prepared post</label><textarea id="share-post" rows="3" readonly></textarea><div class="share-actions"><button type="button" id="native-share" hidden>Share</button><a id="download-image" download="the-crypto-race.png" hidden>Download image</a><button type="button" id="copy-post">Copy post</button></div><div class="share-actions" id="share-platforms"></div><p class="muted" id="share-status" role="status"></p><button type="button" id="close-share">Close</button></dialog>
 </body>
 </html>

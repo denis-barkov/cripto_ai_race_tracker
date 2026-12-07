@@ -40,6 +40,7 @@ export const defensePlans = {
 
 const defaultHorizon = 25;
 export const horizons = [10, defaultHorizon, 50, 100];
+export const defaultTimeline = 'auto';
 export const siliconGrowthDefault = 10;
 export const aiShortcutDefault = 1000;
 export function autoFitHorizon(crossover, fallback = defaultHorizon) {

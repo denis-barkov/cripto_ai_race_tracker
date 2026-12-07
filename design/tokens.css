@@ -21,6 +21,7 @@
   --text: "Inter Variable", system-ui, sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   --radius: .9rem;
+  --section-gap: 1.5rem;
   --control-radius: .62rem;
   --width: 77rem;
   --speed: 180ms;
