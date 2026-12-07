@@ -19,7 +19,9 @@ test('the observatory works in both themes across viewport sizes', async t => {
   t.after(() => browser.close());
   const screenshots = new Map();
   const capture = async (name, surface) => {
-    if (captureEnabled) screenshots.set(name + '.png', await surface.screenshot({ animations: 'disabled' }));
+    if (captureEnabled) screenshots.set(name + '.png', await surface.screenshot({
+      animations: 'disabled', style: '.topbar { position: static; }',
+    }));
   };
   let passed = 0;
 
@@ -100,31 +102,58 @@ test('the observatory works in both themes across viewport sizes', async t => {
         const technology = page.getByRole('group', { name: 'Technology scenario' });
         const output = page.locator('#quick-result');
         const shareButton = page.locator('.race-head').getByRole('button', { name: 'Share the Current Race' });
-        await technology.getByRole('button', { name: 'Conventional chips', exact: true }).click();
+        await technology.getByRole('button', { name: 'Silicon Computing', exact: true }).click();
         await chart.waitFor();
-        const horizonAtStart = await page.getByLabel('Years to explore').inputValue();
+        const horizonAtStart = await page.getByLabel('Timeline', { exact: true }).inputValue();
         const firstYear = await page.locator('#chart-date option').first().textContent();
         const beforeSpeedup = await page.locator('#classical-duration').textContent();
         const beforeClassical = await chart.evaluate(element => element.toDataURL());
-        await page.getByText('Same speed each year', { exact: true }).waitFor();
-        if (desktop) await capture('classical-simulation', page.locator('.race-body'));
-        await technology.getByRole('button', { name: 'Conventional chips + AI', exact: true }).click();
-        await page.getByText('No AI speedup assumed', { exact: true }).waitFor();
-        assert.equal(await page.locator('#classical-duration').textContent(), beforeSpeedup);
-        assert.equal(await chart.evaluate(element => element.toDataURL()), beforeClassical);
-        await page.getByLabel('Assumed shortcut from AI').selectOption('1000');
+        const advanced = page.locator('#advanced');
+        const fitCrossover = page.locator('#fit-crossover');
+        const timelineControl = page.getByLabel('Timeline', { exact: true });
+        assert.equal(horizonAtStart, '25');
+        assert.equal(await advanced.getAttribute('open'), null);
+        assert.match(await output.textContent(), /^About .* years from now$/);
+        assert.match(await page.locator('#outcome-summary').textContent(), /Outside the selected window/);
+        const guide = page.locator('#race-guide');
+        await guide.locator('summary').press('Enter');
+        await guide.getByText(/each tenfold increase/).waitFor();
+        await guide.getByRole('link', { name: 'Full methodology ↗' }).waitFor();
+        await guide.locator('summary').press('Enter');
+        if (desktop) await capture('silicon-shared-timeline', page.locator('.race-panel'));
+        await fitCrossover.click();
+        assert.equal(await timelineControl.inputValue(), 'auto');
+        assert.match(await page.locator('#chart-window').textContent(), /Auto-fit.*scale varies by scenario/);
+        await page.getByText(/Lines meet in this model/).waitFor();
+        assert.doesNotMatch(await page.locator('#outcome-summary').textContent(), /Outside/);
+        if (desktop || name === 'mobile-large') await capture(name + '-silicon-auto-fit', page.locator('.race-panel'));
+        await advanced.locator('summary').press('Enter');
+        assert.equal(await page.locator('#ordinary-growth').inputValue(), '10');
+        await page.locator('#ordinary-growth').press('Home');
+        assert.equal(await output.textContent(), 'No crossover at these settings');
+        assert.equal(await fitCrossover.isVisible(), false);
+        assert.match(await page.locator('#chart-window').textContent(), /no crossover to fit/);
+        await page.locator('#ordinary-growth').fill('10');
+        await advanced.locator('summary').press('Enter');
+        await timelineControl.selectOption(horizonAtStart);
+        await technology.getByRole('button', { name: 'Silicon + AI', exact: true }).click();
+        const shortcut = page.getByLabel('Assumed shortcut from AI');
+        assert.equal(await shortcut.inputValue(), '1000');
         assert.notEqual(await page.locator('#classical-duration').textContent(), beforeSpeedup);
         assert.notEqual(await chart.evaluate(element => element.toDataURL()), beforeClassical);
+        await shortcut.selectOption('1');
+        assert.equal(await page.locator('#classical-duration').textContent(), beforeSpeedup);
+        await shortcut.selectOption('1000');
         await page.getByText('Work needed without AI', { exact: true }).waitFor();
         assert.equal(await page.getByRole('list', { name: 'Published milestones' }).isVisible(), false);
         if (desktop) await capture('ai-research', page.locator('.race-body'));
         await shareButton.click();
         const share = page.getByRole('dialog');
-        await share.getByRole('img', { name: /Conventional chips \+ AI/ }).waitFor();
+        await share.getByRole('img', { name: /Silicon \+ AI/ }).waitFor();
         await share.getByRole('button', { name: 'Close' }).click();
-        await technology.getByRole('button', { name: 'Quantum roadmap', exact: true }).click();
+        await technology.getByRole('button', { name: 'Quantum Computing', exact: true }).click();
         await chart.waitFor();
-        assert.equal(await page.getByLabel('Years to explore').inputValue(), horizonAtStart);
+        assert.equal(await page.getByLabel('Timeline', { exact: true }).inputValue(), horizonAtStart);
         assert.equal(await page.locator('#chart-date option').first().textContent(), firstYear);
         await page.getByRole('link', { name: /IBM Starling target/ }).waitFor();
         if (!demo) {
@@ -132,30 +161,39 @@ test('the observatory works in both themes across viewport sizes', async t => {
           assert.equal(await page.locator('#readout-threshold').textContent(), '1,200');
         }
         const defaultDate = await output.textContent();
-        assert.match(defaultDate, /^(?:20\d{2}|Beyond 20\d{2})/);
+        assert.match(defaultDate, /^Around 20\d{2}/);
         const baseline = await chart.evaluate(element => element.toDataURL());
-        await technology.getByRole('button', { name: 'AI-accelerated quantum' }).click();
+        await technology.getByRole('button', { name: 'Quantum + AI' }).click();
         assert.notEqual(await chart.evaluate(element => element.toDataURL()), baseline);
         assert.match(await page.locator('#growth-output').textContent(), /^\+97(?:\.\d+)?% \/ yr$/);
         assert.equal(await page.locator('#reduction-output').textContent(), '×2');
         const beforeActivation = await output.textContent();
         const defensePlan = page.getByLabel('Defense plan');
+        const protection = page.locator('#protection-summary');
         await defensePlan.selectOption('none');
+        assert.match(await protection.textContent(), /no effective upgrade/);
         assert.equal(await page.locator('#adoption-value').textContent(), '0%');
         assert.equal(await page.locator('#forecast-events').getByText(/New protection starts/).count(), 0);
         assert.equal(await output.textContent(), beforeActivation);
         await defensePlan.selectOption('delayed');
+        assert.match(await protection.textContent(), /starts after/);
         assert.equal(await output.textContent(), beforeActivation);
         await page.getByText(/20\d{2} · New protection starts/).waitFor();
-        const horizon = page.getByLabel('Years to explore');
-        await horizon.selectOption('25');
+        const horizon = page.getByLabel('Timeline', { exact: true });
         const timeline = page.getByLabel('Chart date or year', { exact: true });
         const timelineYear = async option => Number((await option.textContent()).match(/\b\d{4}\b/)[0]);
-        assert.equal(await timelineYear(timeline.locator('option').last()) - await timelineYear(timeline.locator('option').first()), 25);
-        await horizon.selectOption('15');
+        for (const years of [10, 25, 50, 100]) {
+          await horizon.selectOption(String(years));
+          assert.equal(await timelineYear(timeline.locator('option').last()) - await timelineYear(timeline.locator('option').first()), years);
+        }
+        await horizon.selectOption('auto');
+        await page.getByText(/Lines meet in this model/).waitFor();
+        assert.match(await page.locator('#chart-window').textContent(), /Auto-fit · 10 years/);
+        await horizon.selectOption('10');
         assert.equal(await output.textContent(), beforeActivation);
         await defensePlan.selectOption('timely');
         await page.getByRole('heading', { name: 'Simulate your own scenario' }).waitFor();
+        await advanced.locator('summary').click();
         const growth = page.locator('#quick-growth');
         assert.equal(await growth.isVisible(), true);
         const originalGeometry = await chart.evaluate(element => element.toDataURL());
@@ -186,7 +224,6 @@ test('the observatory works in both themes across viewport sizes', async t => {
           }
         }
 
-        await page.getByText('Starting values', { exact: true }).click();
         const requirement = page.locator('#quick-requirement');
         await requirement.fill('');
         assert.equal(await chart.isVisible(), false);
@@ -234,7 +271,7 @@ test('the observatory works in both themes across viewport sizes', async t => {
           await page.getByText('About this view', { exact: true }).click();
           await page.getByText('Lab results, estimates and proposal dates', { exact: false }).waitFor();
         }
-        await technology.getByRole('button', { name: 'Quantum roadmap', exact: true }).click();
+        await technology.getByRole('button', { name: 'Quantum Computing', exact: true }).click();
         await shareButton.click();
         const exportImage = share.getByRole('img', { name: /Shareable race chart: AI vs. Ethereum/ });
         await exportImage.waitFor();
@@ -273,9 +310,9 @@ test('the observatory works in both themes across viewport sizes', async t => {
           const before = await pixels();
           await capture('share-roadmap', exportImage);
           await share.getByRole('button', { name: 'Close' }).click();
-          await technology.getByRole('button', { name: 'AI-accelerated quantum', exact: true }).click();
+          await technology.getByRole('button', { name: 'Quantum + AI', exact: true }).click();
           await page.getByRole('button', { name: 'Share the Current Race' }).click();
-          if (!demo) await share.getByRole('img', { name: /AI-accelerated quantum/ }).waitFor();
+          if (!demo) await share.getByRole('img', { name: /Quantum \+ AI/ }).waitFor();
           const after = await pixels();
           assert.notEqual(after, before);
           await capture('share-accelerated', exportImage);
@@ -289,6 +326,12 @@ test('the observatory works in both themes across viewport sizes', async t => {
         await checkFit();
         await future.click();
         await chart.waitFor();
+        for (const label of ['Silicon Computing', 'Silicon + AI', 'Quantum Computing', 'Quantum + AI']) {
+          await technology.getByRole('button', { name: label, exact: true }).click();
+          await chart.waitFor();
+          await checkFit();
+          assert.equal(await timelineControl.inputValue(), '25');
+        }
         if (desktop) await capture('future-scenarios-light', page.locator('.race-panel'));
         await observed.click();
         if (desktop || name === 'mobile-large') {

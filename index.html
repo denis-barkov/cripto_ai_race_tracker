@@ -66,28 +66,28 @@
           </div>
           <div class="scenario-selects">
             <label for="defense-plan">Defense plan <select id="defense-plan"></select></label>
-            <label for="quick-horizon">Years to explore <select id="quick-horizon"></select></label>
+            <div><label for="quick-horizon">Timeline</label><select id="quick-horizon"></select></div>
           </div>
           </div>
           <div class="inline-controls" id="scenario-controls">
-            <div id="quantum-settings">
-            <div class="sim-control quantum"><label for="quick-growth">Quantum growth <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="120" step="any"></div>
-            <div class="sim-control ai"><label for="quick-reduction">How much easier could an attack get? <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25"></div>
+            <div id="ai-speedup" hidden><label for="classical-efficiency">Assumed shortcut from AI</label><select id="classical-efficiency">
+              <option value="1">No verified AI speedup</option><option value="10">10× faster · one tenth of the work</option><option value="100">100× faster · one hundredth</option><option value="1000">1,000× faster · one thousandth</option>
+            </select></div>
             <details class="disclosure advanced" id="advanced">
-              <summary>Starting values</summary>
-              <div class="numeric-controls">
-                <label for="quick-initial">Starting computing power <input id="quick-initial" type="number" min="1" max="10000" step="1" required></label>
-                <label for="quick-requirement">Power an attack may need <input id="quick-requirement" type="number" min="1" max="10000" step="1" required></label>
+              <summary>Advanced settings</summary>
+              <div id="quantum-settings">
+                <div class="sim-control quantum"><label for="quick-growth">Quantum growth <output id="growth-output" for="quick-growth"></output></label><input id="quick-growth" type="range" min="0" max="120" step="any"></div>
+                <div class="sim-control ai"><label for="quick-reduction">How much easier could an attack get? <output id="reduction-output" for="quick-reduction"></output></label><input id="quick-reduction" type="range" min="1" max="4" step=".25"></div>
+                <div class="numeric-controls">
+                  <label for="quick-initial">Starting computing power <input id="quick-initial" type="number" min="1" max="10000" step="1" required></label>
+                  <label for="quick-requirement">Power an attack may need <input id="quick-requirement" type="number" min="1" max="10000" step="1" required></label>
+                </div>
+              </div>
+              <div class="sim-control" id="conventional-settings" hidden>
+                <label for="classical-operations">Starting attack calculations per second</label><input id="classical-operations" type="number" min="1" max="1e30" step="any" value="1000000000000" required>
+                <label for="ordinary-growth">More calculations each year <output id="ordinary-growth-output" for="ordinary-growth"></output></label><input id="ordinary-growth" type="range" min="0" max="120" step="1">
               </div>
             </details>
-            </div>
-            <div class="sim-control" id="conventional-settings" hidden>
-              <label for="classical-operations">Starting attack calculations per second</label><input id="classical-operations" type="number" min="1" max="1e30" step="any" value="1000000000000" required>
-              <label for="ordinary-growth">More calculations each year <output id="ordinary-growth-output" for="ordinary-growth"></output></label><input id="ordinary-growth" type="range" min="0" max="120" step="1" value="0">
-              <div id="ai-speedup" hidden><label for="classical-efficiency">Assumed shortcut from AI</label><select id="classical-efficiency">
-                <option value="1">Same amount of work</option><option value="10">10× faster · one tenth of the work</option><option value="100">100× faster · one hundredth</option><option value="1000">1,000× faster · one thousandth</option>
-              </select></div>
-            </div>
             <div class="sim-control defense" id="activation-control"><label for="quick-activation">Protection starts <output id="activation-output" for="quick-activation"></output></label><input id="quick-activation" type="range" min="0" max="25" step=".5"></div>
             <div class="sim-control defense" id="migration-control"><label for="quick-migration">Time to switch to new protection <output id="migration-output" for="quick-migration"></output></label><input id="quick-migration" type="range" min="1" max="20" step=".5"></div>
             <button class="button-link" id="reset-scenario" type="button">Reset custom settings</button>
@@ -97,7 +97,7 @@
           <div id="network-overview" class="network-overview" hidden></div>
           <div id="signature-chart">
             <div class="chart-toolbar">
-              <div><h3 id="resource-title"></h3><p class="chart-caption" id="chart-text"></p><p class="chart-caption" id="chart-units"></p></div>
+              <div><h3 id="resource-title"></h3><p class="chart-caption" id="chart-text"></p><p class="chart-caption" id="chart-units"></p><p class="chart-caption" id="chart-window" hidden></p></div>
               <div class="segmented compact" id="range-group" aria-label="History range" hidden>
                 <button type="button" data-range="6" aria-pressed="false">6M</button>
                 <button type="button" data-range="12" aria-pressed="true">1Y</button>
@@ -105,7 +105,7 @@
             </div>
             <ol id="research-timeline" class="research-timeline" aria-label="Published milestones" hidden></ol>
             <div class="chart-key" id="chart-key" hidden><span><i class="line-key ability"></i><span id="capability-key">Computing power</span></span><span><i class="line-key defense"></i><span id="threshold-key">Power an attack may need</span></span><span id="baseline-key" hidden><i class="line-key baseline"></i> Work needed without AI</span><span id="envelope-key" hidden><i class="line-key band"></i> Range of model estimates</span></div>
-            <canvas id="race-canvas" height="330" role="img" aria-label="Resource comparison chart" aria-describedby="chart-text chart-units chart-readout" hidden></canvas>
+            <canvas id="race-canvas" height="330" role="img" aria-label="Resource comparison chart" aria-describedby="chart-text chart-units chart-window chart-readout" hidden></canvas>
             <div class="timeline" id="scrubber" hidden>
               <div><label for="chart-point" id="point-label">Inspect date</label><input id="chart-point" type="range" min="0" max="1" step="1" value="1"><label for="chart-date" class="visually-hidden">Chart date or year</label><select id="chart-date"></select></div>
               <div id="chart-readout" class="readout"><span id="readout-date"></span><span><i class="line-key ability"></i><span id="capability-label">Computing power</span> <strong id="readout-capability"></strong></span><span><i class="line-key defense"></i><span id="threshold-label">Power an attack may need</span> <strong id="readout-threshold"></strong></span></div>
@@ -118,7 +118,11 @@
             </div>
             <div id="visual-guide"></div>
             <div class="outcome" id="scenario-result" hidden>
-              <p class="overline" id="outcome-label">When the lines meet</p><strong id="quick-result"></strong>
+              <div aria-live="polite">
+                <p class="overline" id="outcome-label">Modeled crossover</p><strong id="quick-result"></strong>
+                <p id="outcome-summary"></p><p id="protection-summary"></p>
+              </div>
+              <button class="button-link" type="button" id="fit-crossover" hidden>Auto-fit Crossover ↗</button>
               <div class="adoption"><label for="adoption-meter" id="adoption-label">Using new protection in this scenario</label><strong id="adoption-value"></strong><meter id="adoption-meter" min="0" max="100" value="0"></meter></div>
               <canvas id="adoption-chart" role="img" aria-label="Estimated share using new protection over time" aria-describedby="adoption-label adoption-value"></canvas>
             </div>

@@ -1,4 +1,4 @@
-import { calendarTicks, calendarYear } from '../config/scenario.mjs';
+import { calendarTicks, timelineLabel } from '../config/scenario.mjs';
 
 export function drawRace(canvas, { origin, past = [], projection = [], envelope = [], scaleSeries = [], baseline = [], numberLabel, milestones = [], events = [], selected = null, crossing = null, tooltip = false }, frame) {
   const width = frame?.width ?? canvas.clientWidth;
@@ -54,7 +54,11 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   const tickLabels = projection.length ? calendarTicks(origin, end, labelCount)
     : [...new Set(Array.from({ length: labelCount }, (_, index) => Math.round(index * (past.length - 1) / (labelCount - 1))))]
       .map(index => ({ year: past[index].year, label: past[index].label }));
-  for (const mark of tickLabels) ctx.fillText(mark.label, Math.min(right - 12, Math.max(left + 4, x(mark.year))), bottom + (frame ? 33 : 23));
+  for (const mark of tickLabels) {
+    const halfLabel = ctx.measureText(mark.label).width / 2;
+    ctx.fillText(mark.label, Math.min(width - halfLabel - 4, Math.max(halfLabel + 4, x(mark.year))),
+      bottom + (frame ? 33 : 23));
+  }
 
   function line(data, field, paint, dash = [], opacity = 1) {
     if (!data.length) return;
@@ -159,29 +163,27 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
     ctx.stroke();
   }
   if (isFuture && crossing) {
-    if (frame) {
-      const center = x(crossing.year);
-      const level = y(crossing.capability);
-      const label = String(calendarYear(origin, crossing.year));
-      ctx.beginPath();
-      ctx.strokeStyle = color('--muted');
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 6]);
-      ctx.moveTo(center, level);
-      ctx.lineTo(center, bottom);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.font = '700 22px Inter Variable, system-ui';
-      const labelWidth = ctx.measureText(label).width + 30;
-      const labelX = Math.min(right - labelWidth, center + 14);
-      const labelY = Math.max(top, level - 43);
-      ctx.beginPath();
-      ctx.roundRect(labelX, labelY, labelWidth, 32, 12);
-      ctx.fillStyle = color('--interactive');
-      ctx.fill();
-      ctx.fillStyle = color('--ink');
-      ctx.fillText(label, labelX + labelWidth / 2, labelY + 24);
-    }
+    const center = x(crossing.year);
+    const level = y(crossing.capability);
+    const label = timelineLabel(origin, crossing.year, end);
+    ctx.beginPath();
+    ctx.strokeStyle = color('--muted');
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 6]);
+    ctx.moveTo(center, level);
+    ctx.lineTo(center, bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = (frame ? '700 22' : '700 12') + 'px Inter Variable, system-ui';
+    const labelWidth = ctx.measureText(label).width + (frame ? 30 : 14);
+    const labelX = Math.min(right - labelWidth, center + 11);
+    const labelY = Math.max(top, level - (frame ? 43 : 27));
+    ctx.beginPath();
+    ctx.roundRect(labelX, labelY, labelWidth, frame ? 32 : 21, 8);
+    ctx.fillStyle = color('--interactive');
+    ctx.fill();
+    ctx.fillStyle = color('--ink');
+    ctx.fillText(label, labelX + labelWidth / 2, labelY + (frame ? 24 : 15));
     dot(crossing, 'capability', '--capability');
   }
   if (selected) {
@@ -247,7 +249,7 @@ export function drawAdoption(canvas, { scenario, origin, selected, adoption, fin
   ctx.fill();
   ctx.font = '9px system-ui';
   ctx.fillStyle = color('--muted');
-  ctx.fillText(String(calendarYear(origin, 0)), x(0), height - 2);
+  ctx.fillText(timelineLabel(origin, 0, scenario.horizon), x(0), height - 2);
   ctx.textAlign = 'right';
-  ctx.fillText(String(calendarYear(origin, scenario.horizon)), x(scenario.horizon), height - 2);
+  ctx.fillText(timelineLabel(origin, scenario.horizon, scenario.horizon), x(scenario.horizon), height - 2);
 }

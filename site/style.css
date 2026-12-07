@@ -91,7 +91,7 @@ canvas { width: 100%; height: clamp(14rem, 29vw, 24rem); display: block; }
 .numeric-controls label { display: grid; gap: .3rem; }
 .numeric-controls input { width: 100%; padding: .24rem; min-height: 2.05rem; }
 .outcome { margin-top: .7rem; padding: .6rem .65rem; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); }
-.outcome > strong { display: block; font-size: 1.3rem; font-weight: 650; color: var(--brand); font-variant-numeric: tabular-nums; }
+#quick-result { display: block; font-size: 1.3rem; font-weight: 650; color: var(--brand); font-variant-numeric: tabular-nums; }
 .adoption { display: grid; grid-template-columns: 1fr auto; gap: .2rem .4rem; margin-top: .45rem; color: var(--threshold); font-size: .73rem; }
 .adoption meter { grid-column: 1 / -1; }
 #adoption-chart { height: 3.2rem; margin-top: .35rem; }
@@ -143,6 +143,7 @@ meter::-moz-meter-bar { background: var(--threshold); }
 .evidence-theme a { font-size: .75rem; }
 .footer { display: flex; justify-content: space-between; color: var(--muted); font-size: .8rem; padding: 1.2rem 0; }
 details[open] > :not(summary) { animation: reveal-detail var(--speed) ease-out; }
+.scenario-changed { animation: reveal-detail var(--speed) ease-out; }
 @keyframes reveal-detail { from { opacity: .45; } to { opacity: 1; } }
 @media (max-width: 56rem) {
   .race-body.has-wizard { grid-template: "wizard" "visual" "fine-tune" / minmax(0, 1fr); }
@@ -275,3 +276,7 @@ details[open] > :not(summary) { animation: reveal-detail var(--speed) ease-out; 
 #conventional-settings input[type="number"], #conventional-settings select { width: 100%; min-width: 0; }
 #ai-speedup label { margin-block: .3rem; }
 .line-key.baseline { border-color: var(--muted); border-top-style: dotted; }
+
+#outcome-summary, #protection-summary { margin-block: .2rem; color: var(--muted); font-size: .82rem; }
+#outcome-summary:empty, #protection-summary:empty { display: none; }
+#chart-window { font-weight: 650; }

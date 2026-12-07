@@ -6,7 +6,7 @@ import test from 'node:test';
 import { questions } from '../config/application.mjs';
 import { classicalYears, classicalWork, comparableQuantumObservations, secondsPerYear, quantumRoadmap, quantumStudy, reportedQuantity, roadmapGrowth } from '../config/science.mjs';
 import { scheduleAt } from '../config/publication.mjs';
-import { calendarDate, calendarTicks, defensePlans, scenarioDefaults, simulate, simulateConventional, simulateMigration, technologyScenarios } from '../config/scenario.mjs';
+import { aiShortcutDefault, autoFitHorizon, calendarDate, calendarTicks, defensePlans, scenarioDefaults, siliconGrowthDefault, simulate, simulateConventional, simulateMigration, technologyScenarios } from '../config/scenario.mjs';
 import { aggregateCommunity, collectCommunity } from '../runner/community.mjs';
 import { googleFormUrl, publicFormUrl } from '../config/community.mjs';
 import { communitySource, loadEnvironment } from '../runner/environment.mjs';
@@ -32,7 +32,7 @@ test('simulation distinguishes crossover, no crossover and missing data', () => 
   assert.equal(simulate({ ...assumptions, activation: assumptions.horizon }).remaining, 1);
 });
 
-test('conventional defaults hold steady and an AI shortcut changes work only', () => {
+test('conventional equipment at zero growth holds steady and an AI shortcut changes work only', () => {
   const input = { ...scenarioDefaults(), growth: 1, operationsPerSecond: 1e12 };
   const baseline = simulateConventional({ ...input, speedup: 1 });
   const shortcut = simulateConventional({ ...input, speedup: 10 });
@@ -41,6 +41,24 @@ test('conventional defaults hold steady and an AI shortcut changes work only', (
   assert.equal(shortcut.samples.at(-1).capability, baseline.samples.at(-1).capability);
   assert.equal(shortcut.samples.at(-1).threshold, classicalWork / 10);
   assert.equal(shortcut.crossing, null);
+});
+
+test('auto-fit reveals a distant crossover without changing the underlying estimate', () => {
+  const inputs = { ...scenarioDefaults(), growth: 1 + siliconGrowthDefault / 100, operationsPerSecond: 1e12 };
+  const ordinary = simulateConventional({ ...inputs, speedup: 1 });
+  const accelerated = simulateConventional({ ...inputs, speedup: aiShortcutDefault });
+  assert.equal(ordinary.crossing, null);
+  assert.equal(accelerated.crossing, null);
+  assert.ok(ordinary.estimatedCrossing > accelerated.estimatedCrossing && accelerated.estimatedCrossing > 100);
+  const horizon = autoFitHorizon(accelerated.estimatedCrossing);
+  const fitted = simulateConventional({ ...inputs, horizon, speedup: aiShortcutDefault });
+  assert.equal(fitted.crossing, accelerated.estimatedCrossing);
+  assert.ok(horizon > fitted.crossing);
+  assert.match(calendarTicks(Date.UTC(2026, 0, 1), horizon, 5).at(-1).label, / yr$/);
+  const noGrowth = simulateConventional({ ...inputs, growth: 1, speedup: 1 });
+  assert.equal(noGrowth.estimatedCrossing, null);
+  assert.equal(autoFitHorizon(noGrowth.estimatedCrossing), inputs.horizon);
+  assert.equal(autoFitHorizon(3), 10);
 });
 
 test('only dated results from comparable demonstrations can populate measured history', () => {

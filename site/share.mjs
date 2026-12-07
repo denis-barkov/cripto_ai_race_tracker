@@ -1,4 +1,4 @@
-import { calendarYear } from '../config/scenario.mjs';
+import { timelineLabel } from '../config/scenario.mjs';
 import { lenses } from '../config/application.mjs';
 import { drawRace } from './chart.mjs';
 import { shareScenario } from './race-controls.mjs';
@@ -112,9 +112,10 @@ async function openShare(general) {
   byId('share-title').textContent = general ? 'Share Project' : 'Share the Current Race';
   post.value = general
     ? 'The Crypto Race tracks AI, quantum computing and blockchain security. Explore the evidence and run your own scenario.\n' + url
-    : [title, scenario?.projection?.length ? scenario.label + (scenario.crossing
-      ? ' · The lines meet around ' + calendarYear(scenario.origin, scenario.crossing.year) + ' in this model.'
-      : ' · The lines stay apart in this time window.') : scenario?.label ?? 'Explore the latest research.',
+    : [title, scenario?.projection?.length ? scenario.label + ' · ' + (scenario.summary
+      ? scenario.summary.title + '. ' + scenario.summary.detail
+      : scenario.crossing ? 'The lines meet in this model · ' + timelineLabel(scenario.origin, scenario.crossing.year, scenario.projection.at(-1).year)
+      : 'The lines stay apart in this time window.') : scenario?.label ?? 'Explore the latest research.',
       timestamp ? 'Data updated ' + timestamp : '',
       ...headlines.slice(0, 2).map(item => item.title), url].filter(Boolean).join('\n');
   const encode = encodeURIComponent;
