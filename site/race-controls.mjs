@@ -1,16 +1,15 @@
-import { classicalYears, roadmapGrowth, secondsPerYear } from '../config/science.mjs';
+import { comparableQuantumObservations, quantumRoadmap, roadmapGrowth, scienceFor, secondsPerYear } from '../config/science.mjs';
 import { defenseName, defenseRoadmap } from './defense-roadmap.mjs';
 import { lenses } from '../config/application.mjs';
 import { defenses, evidence } from '../config/evidence.mjs';
 import { calendarDate, calendarYear, defensePlans, horizons, improvementPeriod, scenarioDefaults,
-  simulate, simulateMigration, technologyScenarios, yearOffset, yearStartOffset } from '../config/scenario.mjs';
-import { drawAdoption, drawClassical, drawRace } from './chart.mjs';
+  simulate, simulateConventional, simulateMigration, technologyScenarios, yearOffset, yearStartOffset } from '../config/scenario.mjs';
+import { drawAdoption, drawRace } from './chart.mjs';
 import { byId, el, fmt, link } from './dom.mjs';
 
 const observed = byId('observed');
 const future = byId('future');
 const canvas = byId('race-canvas');
-const classicalCanvas = byId('classical-chart');
 const adoptionCanvas = byId('adoption-chart');
 const network = byId('network');
 const pointInput = byId('chart-point');
@@ -31,7 +30,6 @@ let inspected = null;
 let geometry;
 let chartModel;
 let adoptionModel;
-let classicalModel;
 let activeMilestones = [];
 let technology = 'quantum';
 let defense = 'timely';
@@ -40,7 +38,21 @@ let customBaseline = false;
 
 const percent = fraction => Math.round(fraction * 100) + '%';
 const largeYearUnits = ['thousand', 'million', 'billion', 'trillion', 'quadrillion', 'quintillion',
-  'sextillion', 'septillion', 'octillion', 'nonillion'];
+  'sextillion', 'septillion', 'octillion', 'nonillion', 'decillion', 'undecillion'];
+function describeCount(value) {
+  if (value < 1000) return fmt.format(Math.round(value));
+  const group = Math.min(largeYearUnits.length, Math.floor(Math.log10(value) / 3));
+  return Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(value / 1000 ** group) + ' ' + largeYearUnits[group - 1];
+}
+
+function axisCount(value) {
+  if (value < 1000) return fmt.format(Math.round(value));
+  const exponent = Math.floor(Math.log10(value));
+  const mantissa = Math.round(value / 10 ** exponent * 10) / 10;
+  return (mantissa === 1 ? '' : mantissa + '×') + '10' +
+    [...String(exponent)].map(digit => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(digit)]).join('');
+}
+
 function describeDuration(duration) {
   if (duration < 1) {
     const seconds = duration * secondsPerYear;
@@ -48,17 +60,16 @@ function describeDuration(duration) {
       .find(([size]) => seconds >= size) ?? [0.001, 'milliseconds'];
     return fmt.format(seconds / size) + ' ' + label;
   }
-  if (duration < 1000) return fmt.format(Math.round(duration)) + ' years';
-  const group = Math.min(largeYearUnits.length, Math.floor(Math.log10(duration) / 3));
-  return Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(duration / 1000 ** group) +
-    ' ' + largeYearUnits[group - 1] + ' years';
+  return describeCount(duration) + ' years';
 }
 const years = value => Number(value).toLocaleString('en', { maximumFractionDigits: 1 }) + ' yr';
 const yearLabel = offset => String(calendarYear(origin, offset));
 const pointLabel = point => point.date ? dateFormat.format(new Date(point.date)) : forecastFormat.format(calendarDate(origin, point.year));
 
 function recorded() {
-  return release?.mode === 'fixture' ? release.demo?.series[network.value] ?? [] : [];
+  if (release?.mode === 'fixture') return release.demo?.series[network.value] ?? [];
+  return comparableQuantumObservations(publishedScience()?.observations, release?.evidence ?? evidence,
+    (release?.publishedAt ?? release?.slot ?? '').slice(0, 10));
 }
 
 function pathFor(samples) {
@@ -66,19 +77,21 @@ function pathFor(samples) {
 }
 
 const publishedScience = () => release?.mode === 'live' ? release.science?.[network.value] : null;
+const scenarioScience = () => publishedScience() ?? (release?.mode !== 'fixture' ? scienceFor(network.value) : null);
 const operations = byId('classical-operations');
 const efficiency = byId('classical-efficiency');
+const ordinaryGrowth = byId('ordinary-growth');
 
 function setBaseline() {
-  const sample = recorded().at(-1);
-  const science = publishedScience();
+  const sample = release?.mode === 'fixture' ? recorded().at(-1) : null;
+  const science = scenarioScience();
   controls.initial.value = sample?.capability ?? science?.roadmap.start.qubits ?? '';
   controls.requirement.value = sample?.threshold ?? science?.study.options[0].qubits ?? '';
   customBaseline = false;
 }
 
 function technologyGrowth(preset) {
-  const roadmap = publishedScience()?.roadmap;
+  const roadmap = scenarioScience()?.roadmap;
   return preset.quantum && roadmap ? 100 * (roadmap.annualGrowth ?? roadmapGrowth(roadmap)) + (preset.extraGrowth ?? 0) : preset.growth ?? 0;
 }
 
@@ -107,16 +120,19 @@ function readControls() {
 export function repaintRace() {
   if (!chartModel) return;
   geometry = drawRace(canvas, chartModel);
-  if (!byId('classical-result').hidden) drawClassical(classicalCanvas, classicalModel);
   if (!adoptionCanvas.hidden) drawAdoption(adoptionCanvas, adoptionModel);
 }
 
 function paintReadout(point) {
   const date = pointLabel(point);
-  byId('readout-date').textContent = date;
-  byId('readout-capability').textContent = fmt.format(Math.round(point.capability));
-  byId('readout-threshold').textContent = fmt.format(Math.round(point.threshold));
-  pointInput.setAttribute('aria-valuetext', date + ', capability ' + Math.round(point.capability) + ', requirement ' + Math.round(point.threshold));
+  const source = view === 'observed' && release?.evidence?.find(item => item.id === point.sourceId);
+  byId('readout-date').replaceChildren(source ? link(source.url, date + ' ↗') : date);
+  const conventional = view === 'future' && !technologyScenarios[technology].quantum;
+  const format = conventional ? describeCount : value => fmt.format(Math.round(value));
+  byId('readout-capability').textContent = format(point.capability);
+  byId('readout-threshold').textContent = format(point.threshold);
+  pointInput.setAttribute('aria-valuetext', date + ', capability ' + format(point.capability) + ', requirement ' + format(point.threshold));
+  if (conventional) byId('classical-duration').textContent = 'Estimated time at this speed · ' + describeDuration(point.threshold / point.capability);
 }
 
 function paintAdoption(adoption, label) {
@@ -189,15 +205,15 @@ function overview() {
   container.replaceChildren(el('h3', 'Security across blockchains'), comparison);
 }
 
-function forecastEvents(scenario, rollout, crossing, references) {
+function forecastEvents(scenario, rollout, crossing, references, showRoadmap) {
   const ibm = references.find(item => item.id === 'ibm-roadmap') ?? evidence.find(item => item.id === 'ibm-roadmap');
-  const roadmap = ibm.milestones.filter(mark => mark.year >= calendarYear(origin, 0)).map(mark => ({
+  const roadmap = (showRoadmap ? ibm.milestones : []).filter(mark => mark.year >= calendarYear(origin, 0)).map(mark => ({
     year: Math.max(0, yearStartOffset(mark.year, origin)),
     label: mark.label, kind: 'roadmap', url: ibm.url, date: mark.year,
   }));
   const milestones = [
     ...roadmap,
-    { year: recorded().length ? 0 : null, label: 'Latest simulated sample', kind: 'sample' },
+    { year: release?.mode === 'fixture' && showRoadmap && recorded().length ? 0 : null, label: 'Latest simulated sample', kind: 'sample' },
     { year: rollout.activation, label: 'New protection starts', kind: 'protection' },
     { year: rollout.completion, label: 'Switch to new protection ends', kind: 'protection' },
     { year: crossing?.year ?? null, label: 'Lines meet in this model', kind: 'crossover' },
@@ -228,10 +244,10 @@ const researchItems = [
   ['neutral-atom-logical', 'Lab result', 'Researchers run a sampling experiment with 48 working quantum bits'],
 ];
 
-function timelineFor(networkId, references, aiOnly) {
+function timelineFor(networkId, references) {
   return researchItems.flatMap(([id, category, title]) => {
     const record = references.find(item => item.id === id) ?? evidence.find(item => item.id === id);
-    return record?.networks.includes(networkId) && (!aiOnly || category === 'AI research') ? [{ ...record, category, title }] : [];
+    return record?.networks.includes(networkId) ? [{ ...record, category, title }] : [];
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -251,21 +267,23 @@ function renderTimeline(items) {
 
 export function shareScenario() {
   if (view === 'future' && chartModel?.projection.length) {
-    const { origin, projection, envelope, crossing } = chartModel;
+    const { origin, projection, envelope, scaleSeries, baseline, numberLabel, crossing } = chartModel;
     const preset = technologyScenarios[technology];
     const isDemo = release?.mode === 'fixture';
-    const custom = customBaseline || Math.abs(Number(controls.growth.value) - technologyGrowth(preset)) > 1e-9 ||
-      Number(controls.reduction.value) !== preset.reduction;
-    const badge = isDemo ? 'Demo scenario' : custom ? 'Custom scenario'
-      : technology === 'accelerated' ? 'Accelerated scenario' : 'Roadmap scenario';
-    return { kind: 'quantum', origin, projection, envelope, crossing, badge, units: isDemo ? 'Demo units' : 'Working quantum bits',
-      label: isDemo || custom ? badge : preset.label };
+    const custom = preset.quantum && (customBaseline || Math.abs(Number(controls.growth.value) - technologyGrowth(preset)) > 1e-9 ||
+      Number(controls.reduction.value) !== preset.reduction);
+    const badge = isDemo && preset.quantum ? 'Demo scenario' : custom ? 'Custom scenario'
+      : technology === 'accelerated' ? 'Accelerated scenario' : technology === 'quantum' ? 'Roadmap scenario' : preset.label;
+    return { kind: preset.quantum ? 'quantum' : 'conventional', origin, projection, envelope, scaleSeries, baseline, numberLabel, crossing,
+      badge, units: preset.quantum ? isDemo ? 'Demo units' : 'Working quantum bits' : 'Attack calculations',
+      label: custom || isDemo && preset.quantum ? badge : preset.label };
   }
-  if (view === 'future' && technology === 'classical' && classicalModel) {
-    return { kind: 'classical', ...classicalModel, label: 'Classical simulation' };
+  if (view === 'observed' && release?.mode === 'live' && chartModel?.past.length) {
+    return { kind: 'measured', origin, past: chartModel.past, units: 'Working quantum bits', badge: 'Published lab results',
+      label: 'Comparable lab results' };
   }
   if (activeMilestones.length) {
-    return { kind: 'research', milestones: activeMilestones.slice(0, 4), label: view === 'observed' ? 'Published milestones' : 'AI research' };
+    return { kind: 'research', milestones: activeMilestones.slice(0, 4), label: 'Published milestones' };
   }
   if (network.value !== 'overview') return null;
   const science = release?.science?.bitcoin;
@@ -288,16 +306,29 @@ function render() {
   const demo = release?.mode === 'fixture' ? release.demo : null;
   const references = release?.evidence ?? evidence;
   const allSamples = recorded();
+  byId('measured-update').hidden = release?.mode !== 'live' || !allSamples.length;
   const selectedSamples = allSamples.slice(-limit);
-  const past = pathFor(historical ? selectedSamples : allSamples);
+  const past = pathFor(historical ? selectedSamples : tech.quantum && demo ? allSamples : []);
   const scenario = readControls();
   const rollout = simulateMigration(scenario);
-  const model = tech.quantum && controls.initial.validity.valid && controls.requirement.validity.valid ? simulate(scenario) : null;
-  const projection = historical || overviewActive ? [] : model?.samples ?? [];
-  const envelope = projection.length ? Object.values(technologyScenarios).filter(value => value.quantum)
+  const showWizard = !historical && !overviewActive;
+  const conventional = showWizard && !tech.quantum;
+  const ai = conventional && technology === 'ai';
+  const shortcut = Number(efficiency.value);
+  const conventionalInputs = { ...scenario, operationsPerSecond: Number(operations.value), growth: 1 + Number(ordinaryGrowth.value) / 100 };
+  const baselineModel = conventional && operations.validity.valid ? simulateConventional({ ...conventionalInputs, speedup: 1 }) : null;
+  const shortcutModel = baselineModel && shortcut > 1 ? simulateConventional({ ...conventionalInputs, speedup: shortcut }) : baselineModel;
+  const model = !showWizard ? null : conventional ? ai ? shortcutModel : baselineModel
+    : controls.initial.validity.valid && controls.requirement.validity.valid ? simulate(scenario) : null;
+  const projection = model?.samples ?? [];
+  const envelope = projection.length && tech.quantum ? Object.values(technologyScenarios).filter(value => value.quantum)
     .map(value => simulate({ ...scenario, growth: 1 + technologyGrowth(value) / 100, reduction: value.reduction }).samples) : [];
+  const scaleSeries = baselineModel ? [baselineModel.samples, shortcutModel.samples] : [];
+  const baseline = ai && shortcut > 1 ? baselineModel?.samples ?? [] : [];
   const hasCrossing = model?.crossing != null;
-  const crossing = historical ? null : crossoverPoint(model, scenario);
+  const crossing = !hasCrossing ? null : conventional ? {
+    year: model.crossing, capability: model.samples[0].capability * conventionalInputs.growth ** model.crossing,
+  } : crossoverPoint(model, scenario);
   const points = overviewActive ? [] : historical ? past : projection;
   const point = points[inspected ?? (historical ? points.length - 1 : 0)] ?? points.at(-1);
   const visits = historical && demo ? demo.milestones.flatMap(mark => {
@@ -305,10 +336,7 @@ function render() {
     return index < 0 || !past[index] ? [] : [{ ...mark, index }];
   }) : [];
   const science = publishedScience();
-  const showWizard = !historical && !overviewActive && tech.quantum;
-  const classical = !historical && !overviewActive && technology === 'classical';
-  const ai = !historical && !overviewActive && technology === 'ai';
-  activeMilestones = !overviewActive && (historical && !demo || ai) ? timelineFor(id, references, ai) : [];
+  activeMilestones = !overviewActive && historical && !demo ? timelineFor(id, references) : [];
   renderTimeline(activeMilestones);
   const measured = release?.mode === 'live' ? release.comparison[id] : null;
   const hasMeasurement = historical && Number.isFinite(measured?.measured) && Number.isFinite(measured?.threshold);
@@ -317,9 +345,10 @@ function render() {
     byId('verdict-title').textContent = measured.status;
     byId('evidence-date').textContent = fmt.format(measured.measured) + ' compared with ' + fmt.format(measured.threshold) + ' required';
   }
-  const events = showWizard ? forecastEvents(scenario, rollout, crossing, references) : [];
+  const events = showWizard && model ? forecastEvents(scenario, rollout, crossing, references, tech.quantum) : [];
   byId('forecast-events').hidden = !events.length;
-  chartModel = { origin, past: points.length ? past : [], projection, envelope, selected: point, crossing, events,
+  chartModel = { origin, past: points.length ? past : [], projection, envelope, scaleSeries, baseline,
+    numberLabel: conventional ? axisCount : undefined, selected: point, crossing, events,
     milestones: visits.map(mark => past[mark.index]), tooltip: inspected != null };
   geometry = null;
 
@@ -331,32 +360,36 @@ function render() {
   byId('technologies').hidden = overviewActive;
   if (overviewActive) overview();
   observed.setAttribute('aria-pressed', String(!overviewActive && historical));
-  future.setAttribute('aria-pressed', String(!overviewActive && !historical && tech.quantum));
+  future.setAttribute('aria-pressed', String(showWizard));
   for (const button of ranges) button.setAttribute('aria-pressed', String(Number(button.dataset.range) === limit));
   for (const button of byId('preset-group').children) button.setAttribute('aria-pressed', String(!historical && button.dataset.technology === technology));
-  byId('range-group').hidden = !historical || !demo;
+  byId('range-group').hidden = !historical || allSamples.length < 7;
   for (const element of [canvas, byId('chart-key'), byId('scrubber')]) element.hidden = !points.length;
-  byId('envelope-key').hidden = historical;
+  byId('envelope-key').hidden = !envelope.length;
+  byId('baseline-key').hidden = !baseline.length;
   byId('chart-key').classList.toggle('projected', !historical);
+  const capabilityLabel = conventional ? 'Work possible in one year' : 'Quantum computing power';
+  const thresholdLabel = conventional ? 'Estimated work an attack needs' : 'Power an attack may need';
+  for (const id of ['capability-key', 'capability-label']) byId(id).textContent = capabilityLabel;
+  for (const id of ['threshold-key', 'threshold-label']) byId(id).textContent = thresholdLabel;
   byId('chart-text').textContent = historical
-    ? demo ? 'Demo history' : 'Lab results, research estimates and upgrade plans'
-    : classical ? 'A simulation using the speeds you enter'
-    : ai ? 'What researchers have reported so far'
-    : model ? 'Future scenario based on your settings' : 'Enter starting values to draw your scenario';
-  byId('resource-title').textContent = historical ? 'Published milestones'
-    : classical ? 'How much does faster computing change the picture?'
-    : ai ? 'What AI research has found' : 'Quantum computing vs. the attack threshold';
+    ? demo ? 'Demo history' : allSamples.length ? 'Published measurements on a comparable task' : 'Lab results, research estimates and upgrade plans'
+    : conventional ? !model ? 'Enter an example starting rate' : ai ? shortcut === 1
+      ? 'No AI speedup assumed' : 'Example: AI helps find a method that needs less work'
+      : 'Ordinary silicon chips · example speeds'
+    : model ? 'Future scenario based on published targets and your settings' : 'Enter starting values to draw your scenario';
+  byId('chart-units').textContent = !points.length ? '' : conventional ? 'Vertical axis: number of attack calculations'
+    : demo ? 'Demo units' : 'Working quantum bits';
+  byId('resource-title').textContent = historical ? allSamples.length && !demo ? 'Comparable lab results' : 'Published milestones'
+    : 'Computing power vs. the attack estimate';
   byId('mechanism').textContent = lenses[id]?.displayTitle ?? Object.values(lenses).map(lens => lens.name).join(' and ');
   byId('coin').textContent = lenses[id]?.icon ?? '◎';
   byId('coin').dataset.network = id;
-
-  const speedup = Number(efficiency.value);
-  const duration = operations.validity.valid && efficiency.validity.valid ? classicalYears(Number(operations.value), speedup) : null;
-  classicalModel = classical && duration !== null ? { years: duration, speedup } : null;
-  byId('classical-result').hidden = !classical;
-  classicalCanvas.hidden = !classicalModel;
-  byId('classical-duration').textContent = duration === null ? 'Enter a positive rate and a speedup of at least 1×.'
-    : 'Estimated time at these inputs · ' + describeDuration(duration);
+  byId('quantum-settings').hidden = !showWizard || conventional;
+  byId('conventional-settings').hidden = !conventional;
+  byId('ai-speedup').hidden = !ai;
+  byId('ordinary-growth-output').textContent = ordinaryGrowth.value === '0' ? 'Same speed each year' : '+' + ordinaryGrowth.value + '% / yr';
+  byId('classical-duration').hidden = !conventional || !point;
 
   const guide = byId('race-guide');
   const guideSlot = byId(showWizard ? 'wizard-guide' : 'visual-guide');
@@ -365,13 +398,12 @@ function render() {
   byId('chart-guide-text').textContent = historical
     ? demo ? 'This practice chart uses fictional observations.'
       : 'Lab results, estimates and proposal dates describe different kinds of progress. The timeline shows what was published and when.'
-    : classical ? 'The dot shows your selected speedup. The line shows how the estimate changes as a method gets faster. Each axis uses equal spacing for equal multipliers.'
-    : ai ? 'Research disclosures tell us what has been reported. AI has found weaknesses in some cryptography. The public disclosures do not quantify a speedup against these transaction signatures.'
+    : conventional ? 'The pink line shows how many relevant calculations ordinary chips could do in one year. The green line shows the estimated number an attack would need. The AI shortcut changes how much work the attack needs. At the starting settings both lines stay flat.'
     : 'The pink line shows how large a quantum computer might get. The green line shows what an attack might need. The defense plan changes when protection starts and how long people take to switch.';
-  byId('calculation-text').textContent = showWizard
+  byId('calculation-text').textContent = showWizard && tech.quantum
     ? 'The lines compare working quantum bits (logical qubits). Each step up the scale represents a tenfold increase. If the lines meet, the machine would still have to run the whole attack reliably. The attack-efficiency multiplier is applied over ' +
       improvementPeriod + ' years. The model counts a steady switch to new protection after the date you choose.'
-    : classical ? 'The estimate divides the standard work estimate of 2¹²⁸ elliptic-curve operations by your steps per second and assumed speedup. These inputs are hypothetical.'
+    : conventional ? 'The baseline attack estimate is 2¹²⁸ elliptic-curve operations. A 10× AI shortcut assumes one tenth of the work. The starting rate and growth are examples. All future views use the same calendar, starting from the first roadmap target. The vertical scale uses powers of ten. A meeting means that amount of work could fit into one year at the simulated speed.'
     : historical && science ? 'The quantum attack study estimates ' + science.study.options.map(({ qubits, toffoli }) =>
       fmt.format(qubits) + ' logical qubits and ' + fmt.format(toffoli) + ' Toffoli gates').join(', or ') +
       '. Logical qubits are quantum bits built to handle errors. Toffoli gates are one kind of operation on those bits.'
@@ -382,6 +414,7 @@ function render() {
   if (!historical && source) links.unshift(link(source.url, source.organization + ' ↗'));
   byId('calculation-sources').replaceChildren(...links);
   byId('scenario-result').hidden = !showWizard || !model;
+  byId('outcome-label').textContent = conventional ? 'When one year of computing could be enough' : 'When the lines meet';
   byId('quick-result').textContent = hasCrossing ? yearLabel(model.crossing) : 'Beyond ' + yearLabel(scenario.horizon);
   byId('activation-control').hidden = defense !== 'custom';
   byId('migration-control').hidden = defense !== 'custom';
@@ -430,7 +463,8 @@ function setView(next, animate = false) {
 
 function resetOrigin() {
   const science = publishedScience();
-  origin = science ? Date.UTC(science.roadmap.start.year, 0, 1) : Date.parse(recorded().at(-1)?.date ?? release?.slot) || Date.now();
+  origin = release?.mode === 'fixture' ? Date.parse(recorded().at(-1)?.date ?? release.slot)
+    : Date.UTC(science?.roadmap.start.year ?? quantumRoadmap.start.year, 0, 1);
 }
 
 export function updateRace(nextRelease) {
@@ -465,17 +499,17 @@ defenseSelect.append(option('custom', 'Custom dates'));
 for (const horizon of horizons) controls.horizon.append(option(horizon, horizon + ' years'));
 
 observed.addEventListener('click', () => setView('observed'));
-function showQuantum() {
-  if (!technologyScenarios[technology].quantum) setTechnology('quantum');
+byId('measured-update').addEventListener('click', () => setView('observed'));
+function showFuture() {
   setView('future');
 }
-future.addEventListener('click', showQuantum);
+future.addEventListener('click', showFuture);
 byId('explore-link').addEventListener('click', () => {
   if (network.value === 'overview') {
     network.value = 'bitcoin';
     network.dispatchEvent(new Event('change'));
   }
-  showQuantum();
+  showFuture();
 });
 network.addEventListener('change', () => {
   resetOrigin();
@@ -493,6 +527,9 @@ byId('reset-scenario').addEventListener('click', () => {
   setTechnology(technology);
   setDefense(defense === 'custom' ? 'timely' : defense);
   controls.horizon.value = scenarioDefaults().horizon;
+  operations.value = operations.defaultValue;
+  ordinaryGrowth.value = ordinaryGrowth.defaultValue;
+  efficiency.selectedIndex = 0;
   setView('future');
 });
 for (const [name, input] of Object.entries(controls)) input.addEventListener('input', () => {
@@ -514,9 +551,8 @@ function inspectPointer(event) {
   if (closest !== inspected) inspect(closest);
 }
 const resize = new ResizeObserver(repaintRace);
-for (const input of [operations, efficiency]) input.addEventListener('input', render);
+for (const input of [operations, ordinaryGrowth, efficiency]) input.addEventListener('input', () => setView('future'));
 resize.observe(canvas);
-resize.observe(classicalCanvas);
 resize.observe(adoptionCanvas);
 controls.horizon.value = scenarioDefaults().horizon;
 setTechnology(technology);

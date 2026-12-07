@@ -27,10 +27,13 @@ function renderPublicFeatures() {
   const items = [...new Map(editorial.map(item => [item.url, { ...item, title: knownHeadlines.get(item.url) ?? item.title }])).values()]
     .filter(item => item.date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   const today = new Date().toISOString().slice(0, 10);
+  const aiDisclosure = evidence.find(entry => entry.id === 'ai-labs-disclosure').url;
+  byId('ai-evidence-link').href = items.some(item => item.url === aiDisclosure) ? '#ai-disclosure' : aiDisclosure;
   byId('latest-content').hidden = byId('latest-panel').hidden = !items.length;
   byId('latest-title').textContent = items.some(item => item.date.slice(0, 10) === today) ? 'Today’s Latest' : 'Latest Developments';
   byId('latest-stories').replaceChildren(...items.map(item => {
     const row = el('li');
+    if (item.url === aiDisclosure) row.id = 'ai-disclosure';
     const date = new Date(item.date);
     const time = item.date.includes('T') && date.toISOString().slice(11, 19) !== '00:00:00'
       ? ' · ' + developmentTime.format(date) + ' UTC' : '';
@@ -389,4 +392,5 @@ renderPublicFeatures();
 void dataFrom('/data/public.json').then(value => { publicConfig = value; renderPublicFeatures(); }).catch(() => {});
 void refresh();
 setInterval(tick, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
 setInterval(() => { if (!document.hidden) void refresh(); }, settings.manifestPollMs);

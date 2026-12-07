@@ -1,17 +1,17 @@
-import { quantumRoadmap, roadmapGrowth, secondsPerYear } from './science.mjs';
+import { classicalWork, quantumRoadmap, roadmapGrowth, secondsPerYear } from './science.mjs';
 
 const accelerationPoints = 20;
 export const technologyScenarios = {
   classical: {
-    label: 'Classical simulation', quantum: false,
+    label: 'Conventional chips', quantum: false,
     takeaway: 'With known methods, a direct attack would take an enormous amount of computing work.', evidenceId: 'nist-classical',
     measurement: 'Roughly 128 bits of classical security for 256-bit-order elliptic curves under known methods',
     comparison: 'Conventional computers use classical methods. Published security-strength estimates describe computational work, with no calendar date for a mathematical breakthrough.',
     outcome: 'A generic work estimate can be converted into a duration using a hypothetical elliptic-curve operations rate.',
   },
   ai: {
-    label: 'AI research', quantum: false,
-    takeaway: 'AI may help researchers look for weaknesses. We don’t have a measured gain for these signatures.', evidenceId: 'ncsc-ai-pq',
+    label: 'Conventional chips + AI', quantum: false,
+    takeaway: 'Explore what could happen if AI helped find a method that needs less work.', evidenceId: 'ncsc-ai-pq',
     measurement: 'No validated efficiency gain for these signature workloads',
     comparison: 'AI can accelerate research or uncover weaknesses. The cited research supplies no quantified improvement for these signature schemes.',
     outcome: 'Published AI research can be tracked by what was reported and what it applies to.',
@@ -101,4 +101,13 @@ export function simulate({ initial, requirement, growth, reduction, activation, 
     }),
     ...rollout,
   };
+}
+
+export function simulateConventional({ operationsPerSecond, growth, speedup, activation, migration, horizon }) {
+  if (!Number.isFinite(speedup) || speedup < 1) return null;
+  return simulate({
+    initial: operationsPerSecond * secondsPerYear,
+    requirement: classicalWork / speedup,
+    growth, reduction: 1, activation, migration, horizon,
+  });
 }

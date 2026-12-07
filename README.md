@@ -8,7 +8,7 @@ The Crypto Race follows AI, quantum computing, and blockchain security, with Bit
 
 An independent educational project by **Denis Barkov**. For corrections, ideas, or collaboration, use the creator’s contact link on the site when available. The site does not provide investment recommendations. [Scientific methodology](doc/methodology.md) · [MIT license](LICENSE) · [Inter font license](site/static/fonts/OFL-Inter.txt)
 
-## Run locally · 0.4.3v
+## Run locally · 0.5.0v
 
 Use Node.js 24.22 or another version supported by the pinned Cloudflare CLI (`^22.23.0`, `^24.22.0`, or `^26.12.0`). The browser application uses Vite, standard HTML, CSS, JavaScript, and Canvas. The same audited static files are served through the Cloudflare runtime locally and prepared for Cloudflare Pages Direct Upload. A private Node.js runner handles all collection, OpenAI calls, and release creation.
 
@@ -52,7 +52,7 @@ Public does not mean unlicensed: publish normalized facts, permitted excerpts an
 
 ## User experience
 
-The live site opens on the quantum roadmap chart with simulator controls at the top of the workspace. **What’s happened** is a dated timeline of published lab results, attack estimates, and upgrade plans. **AI research** shows dated disclosures. **Classical simulation** models how an assumed speedup changes estimated attack time. The two quantum presets use published inputs and explicit hypothetical growth assumptions. Each view has one main guide, and Share the Current Race exports the selected visual. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The countdown displays the next scheduled update, with the last successful publication in its details.
+The live site opens on the quantum roadmap chart with simulator controls at the top of the workspace. **What’s happened** is a dated timeline of published lab results, attack estimates, and upgrade plans. All four future scenarios share a calendar and chart layout. The conventional pair starts from the same illustrative speed and uses no growth or AI speedup by default. The quantum pair uses published roadmap targets and hypothetical growth. Verified, workload-matched lab results appear in What’s happened when the next snapshot includes them. Each view has one main guide, and Share the Current Race exports the selected visual. Defenses follows the selected network, Community shows daily opinion trends, and Evidence gives original citations and archived snapshots. The site opens in dark mode and remembers a visitor’s theme choice. The countdown displays the next scheduled update, with the last successful publication in its details.
 
 ## Cloudflare: free-tier protection policy
 

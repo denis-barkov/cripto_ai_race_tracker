@@ -116,7 +116,7 @@ export async function publish({ root, mode, env = {}, now = new Date(), fetcher 
       .map(item => [item.url, item])).values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
     const current = {
       schema: 1, mode, methodology: settings.methodology, slot: schedule.slot, comparison,
-      science: Object.fromEntries(Object.keys(lenses).map(network => [network, scienceFor(network, extractions)])),
+      science: Object.fromEntries(Object.keys(lenses).map(network => [network, scienceFor(network, extractions, now.toISOString().slice(0, 10))])),
       developments,
       extractions,
       evidence, defenses, sources: health, findings, community, corrections: [...correctionLog.values()],

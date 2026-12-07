@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { questions } from '../config/application.mjs';
-import { classicalYears, quantumRoadmap, quantumStudy, reportedQuantity, roadmapGrowth } from '../config/science.mjs';
+import { classicalYears, classicalWork, comparableQuantumObservations, secondsPerYear, quantumRoadmap, quantumStudy, reportedQuantity, roadmapGrowth } from '../config/science.mjs';
 import { scheduleAt } from '../config/publication.mjs';
-import { calendarDate, calendarTicks, defensePlans, scenarioDefaults, simulate, simulateMigration, technologyScenarios } from '../config/scenario.mjs';
+import { calendarDate, calendarTicks, defensePlans, scenarioDefaults, simulate, simulateConventional, simulateMigration, technologyScenarios } from '../config/scenario.mjs';
 import { aggregateCommunity, collectCommunity } from '../runner/community.mjs';
 import { googleFormUrl, publicFormUrl } from '../config/community.mjs';
 import { communitySource, loadEnvironment } from '../runner/environment.mjs';
@@ -30,6 +30,26 @@ test('simulation distinguishes crossover, no crossover and missing data', () => 
   assert.equal(simulate({ ...assumptions, initial: null }), null);
   assert.equal(simulate({ ...assumptions, initial: assumptions.requirement }).crossing, 0);
   assert.equal(simulate({ ...assumptions, activation: assumptions.horizon }).remaining, 1);
+});
+
+test('conventional defaults hold steady and an AI shortcut changes work only', () => {
+  const input = { ...scenarioDefaults(), growth: 1, operationsPerSecond: 1e12 };
+  const baseline = simulateConventional({ ...input, speedup: 1 });
+  const shortcut = simulateConventional({ ...input, speedup: 10 });
+  assert.equal(baseline.samples[0].capability, 1e12 * secondsPerYear);
+  assert.equal(baseline.samples.at(-1).capability, baseline.samples[0].capability);
+  assert.equal(shortcut.samples.at(-1).capability, baseline.samples.at(-1).capability);
+  assert.equal(shortcut.samples.at(-1).threshold, classicalWork / 10);
+  assert.equal(shortcut.crossing, null);
+});
+
+test('only dated results from comparable demonstrations can populate measured history', () => {
+  const sources = [{ id: 'lab-test', class: 'Peer-reviewed demonstration' }, { id: 'roadmap', class: 'Hardware roadmap' }];
+  const record = { sourceId: 'lab-test', date: '2026-12-01', benchmark: 'secp256k1-signature-workload', capability: 300, threshold: 1200 };
+  assert.deepEqual(comparableQuantumObservations([
+    { ...record, sourceId: 'roadmap' }, { ...record, benchmark: 'sampling' }, { ...record, date: '2026-12-09' },
+    { ...record, date: '2026-02-30' }, { ...record, threshold: 10000 }, record,
+  ], sources, '2026-12-06'), [record]);
 });
 
 test('forecast horizons preserve assumptions and defense adoption does not change the attack threshold', () => {

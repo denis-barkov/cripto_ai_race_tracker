@@ -100,32 +100,32 @@ test('the observatory works in both themes across viewport sizes', async t => {
         const technology = page.getByRole('group', { name: 'Technology scenario' });
         const output = page.locator('#quick-result');
         const shareButton = page.locator('.race-head').getByRole('button', { name: 'Share the Current Race' });
-        await technology.getByRole('button', { name: 'Classical simulation', exact: true }).click();
-        const classicalChart = page.getByRole('img', { name: 'Estimated attack time as computers get faster' });
-        await classicalChart.waitFor();
-        assert.equal(await chart.isVisible(), false);
+        await technology.getByRole('button', { name: 'Conventional chips', exact: true }).click();
+        await chart.waitFor();
+        const horizonAtStart = await page.getByLabel('Years to explore').inputValue();
+        const firstYear = await page.locator('#chart-date option').first().textContent();
         const beforeSpeedup = await page.locator('#classical-duration').textContent();
-        const beforeClassical = await classicalChart.evaluate(element => element.toDataURL());
-        await page.getByLabel('Speedup from a better method').fill('1000');
+        const beforeClassical = await chart.evaluate(element => element.toDataURL());
+        await page.getByText('Same speed each year', { exact: true }).waitFor();
+        if (desktop) await capture('classical-simulation', page.locator('.race-body'));
+        await technology.getByRole('button', { name: 'Conventional chips + AI', exact: true }).click();
+        await page.getByText('No AI speedup assumed', { exact: true }).waitFor();
+        assert.equal(await page.locator('#classical-duration').textContent(), beforeSpeedup);
+        assert.equal(await chart.evaluate(element => element.toDataURL()), beforeClassical);
+        await page.getByLabel('Assumed shortcut from AI').selectOption('1000');
         assert.notEqual(await page.locator('#classical-duration').textContent(), beforeSpeedup);
-        assert.notEqual(await classicalChart.evaluate(element => element.toDataURL()), beforeClassical);
-        if (desktop) await capture('classical-simulation', page.locator('#classical-result'));
+        assert.notEqual(await chart.evaluate(element => element.toDataURL()), beforeClassical);
+        await page.getByText('Work needed without AI', { exact: true }).waitFor();
+        assert.equal(await page.getByRole('list', { name: 'Published milestones' }).isVisible(), false);
+        if (desktop) await capture('ai-research', page.locator('.race-body'));
         await shareButton.click();
         const share = page.getByRole('dialog');
-        await share.getByRole('img', { name: /Classical simulation/ }).waitFor();
-        await share.getByRole('button', { name: 'Close' }).click();
-
-        await technology.getByRole('button', { name: 'AI research', exact: true }).click();
-        const disclosures = page.getByRole('list', { name: 'Published milestones' });
-        await disclosures.getByRole('link', { name: /AI labs report weaknesses/ }).waitFor();
-        assert.equal(await disclosures.getByRole('link', { name: /Google estimates/ }).count(), 0);
-        assert.equal(await page.locator('#explore').isVisible(), false);
-        if (desktop) await capture('ai-research', disclosures);
-        await shareButton.click();
-        await share.getByRole('img', { name: /Shareable race summary.*AI research/ }).waitFor();
+        await share.getByRole('img', { name: /Conventional chips \+ AI/ }).waitFor();
         await share.getByRole('button', { name: 'Close' }).click();
         await technology.getByRole('button', { name: 'Quantum roadmap', exact: true }).click();
         await chart.waitFor();
+        assert.equal(await page.getByLabel('Years to explore').inputValue(), horizonAtStart);
+        assert.equal(await page.locator('#chart-date option').first().textContent(), firstYear);
         await page.getByRole('link', { name: /IBM Starling target/ }).waitFor();
         if (!demo) {
           assert.equal(await page.locator('#readout-capability').textContent(), '200');
@@ -330,6 +330,28 @@ test('the observatory works in both themes across viewport sizes', async t => {
             await observed.click();
             assert.equal(await chart.isVisible(), false);
             assert.equal(await page.getByText('Simulated data', { exact: true }).isVisible(), false);
+            const nextReleaseId = '77'.repeat(12);
+            const nextReleasePath = '/data/releases/' + nextReleaseId + '.json';
+            const nextScience = { ...live.science.bitcoin, observations: [{
+              sourceId: 'test-lab', date: '2026-12-01', benchmark: 'secp256k1-signature-workload', capability: 300, threshold: 1200,
+            }] };
+            const nextEvidence = [...live.evidence, {
+              id: 'test-lab', class: 'Peer-reviewed demonstration', title: 'Test result', networks: ['bitcoin'],
+              date: '2026-12-01', url: 'https://example.org/lab', summary: 'Documented demonstration',
+            }];
+            await page.route('**' + nextReleasePath, route => route.fulfill({ json: {
+              ...live, science: { ...live.science, bitcoin: nextScience }, evidence: nextEvidence,
+            } }));
+            await page.unroute('**/data/manifest.json');
+            await page.route('**/data/manifest.json', route => route.fulfill({ json: { ...manifest, mode: 'live', release: nextReleaseId } }));
+            await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+            await page.getByRole('heading', { name: 'Comparable lab results' }).waitFor();
+            await chart.waitFor();
+            assert.equal(await page.locator('#readout-capability').textContent(), '300');
+            assert.equal(await page.locator('#readout-date a').getAttribute('href'), 'https://example.org/lab');
+            await page.unroute('**' + nextReleasePath);
+            await page.unroute('**/data/manifest.json');
+            await page.route('**/data/manifest.json', route => route.fulfill({ json: { ...manifest, mode: 'live' } }));
             const formUrl = 'https://forms.gle/exampleForm';
             await page.unroute('**' + path);
             const configured = { ...live, community: { status: 'awaiting_results', formUrl } };

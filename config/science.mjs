@@ -14,12 +14,27 @@ export const quantumRoadmap = {
 export const hardwareObservation = {
   source: ref('neutral-atom-logical'), qubits: 48, architecture: 'Neutral atoms', workload: 'Sampling circuits',
 };
+// Add only reviewed demonstrations of the full, comparable signature workload.
+const reviewedQuantumObservations = [];
+
+export function comparableQuantumObservations(records, sources, through) {
+  const allowed = new Set(sources.filter(source => source.class === 'Peer-reviewed demonstration' ||
+    source.class === 'Hardware demonstration').map(source => source.id));
+  return (Array.isArray(records) ? records : []).filter(item => item?.benchmark === 'secp256k1-signature-workload' &&
+    typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+    Number.isFinite(Date.parse(item.date)) && new Date(item.date).toISOString().slice(0, 10) === item.date &&
+    item.date <= through && Number.isSafeInteger(item.capability) && item.capability > 0 &&
+    quantumStudy.options.some(option => option.qubits === item.threshold) && allowed.has(item.sourceId))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export const classicalBits = 128;
+export const classicalWork = 2 ** classicalBits;
 export const secondsPerYear = 365.2425 * 86_400;
 export function classicalYears(operationsPerSecond, efficiency = 1) {
   if (!Number.isFinite(operationsPerSecond) || operationsPerSecond <= 0 ||
       !Number.isFinite(efficiency) || efficiency < 1) return null;
-  return 2 ** classicalBits / operationsPerSecond / efficiency / secondsPerYear;
+  return classicalWork / operationsPerSecond / efficiency / secondsPerYear;
 }
 const recognizedUnits = '(logical qubits?|physical qubits?|qubits?|toffoli gates?|logical operations?|gates?)';
 const multiplier = { million: 1e6, billion: 1e9 };
@@ -33,7 +48,7 @@ export function reportedQuantity(text) {
   return Number.isSafeInteger(value) && value > 0 ? { value, unit: unit.replace(/s$/, ''), upperBound: Boolean(limit) } : null;
 }
 
-export function scienceFor(network, extracts = []) {
+export function scienceFor(network, extracts = [], through = new Date().toISOString().slice(0, 10)) {
   if (!['bitcoin', 'ethereum'].includes(network)) return null;
   const extract = extracts.find(item => item.url === quantumStudy.source.url);
   const corroborated = extract?.quantities.some(quantity => quantity.unit === 'logical qubit' &&
@@ -48,6 +63,7 @@ export function scienceFor(network, extracts = []) {
     study: { ...quantumStudy, extractedOn: corroborated ? extract.collectedOn : null },
     roadmap: { ...roadmap, annualGrowth: roadmapGrowth(roadmap) },
     hardwareObservation, classicalBits,
+    observations: comparableQuantumObservations(reviewedQuantumObservations, evidence, through),
   };
 }
 export function roadmapGrowth({ start, end }) {

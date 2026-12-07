@@ -1,6 +1,6 @@
 import { calendarYear } from '../config/scenario.mjs';
 import { lenses } from '../config/application.mjs';
-import { drawClassical, drawRace } from './chart.mjs';
+import { drawRace } from './chart.mjs';
 import { shareScenario } from './race-controls.mjs';
 import { byId, formatDate, link } from './dom.mjs';
 
@@ -45,7 +45,7 @@ function paintSummary({ title, scenario, timestamp, url, stories }) {
   context.roundRect(48, 39, 8, 42, 4);
   context.fill();
   write(title, 74, 74, 50);
-  if (scenario?.kind === 'quantum' || scenario?.kind === 'classical') {
+  if (scenario?.kind === 'quantum' || scenario?.kind === 'conventional' || scenario?.kind === 'measured') {
     const height = stories.length ? 310 : 365;
     const chart = document.createElement('canvas');
     context.fillStyle = color('--surface');
@@ -53,21 +53,17 @@ function paintSummary({ title, scenario, timestamp, url, stories }) {
     context.roundRect(48, 136, 1104, height + 64, 23);
     context.fill();
     const frame = { width: 1072, height, palette };
-    if (scenario.kind === 'classical') {
-      write('Classical simulation · estimated time at different speedups', 72, 177, 25, '--quantum');
-      drawClassical(chart, scenario, frame);
-    } else {
-      write(scenario.badge, 69, 177, 23, '--muted', 306);
-      write('●  Quantum computing', 400, 177, 25, '--capability', 285);
-      write('– –  Power an attack may need', 699, 177, 25, '--threshold', 431);
-      drawRace(chart, scenario, frame);
-      context.save();
-      context.translate(67, 190 + height / 2);
-      context.rotate(-Math.PI / 2);
-      context.textAlign = 'center';
-      write(scenario.units, 0, 0, 16, '--muted');
-      context.restore();
-    }
+    const conventional = scenario.kind === 'conventional';
+    write(scenario.badge, 69, 177, 22, '--muted', 348);
+    write(conventional ? '●  Work possible in a year' : scenario.kind === 'measured' ? '●  Lab result' : '●  Quantum computing', 430, 177, 22, '--capability', 350);
+    write(conventional ? '– –  Work an attack needs' : '– –  Power an attack may need', 780, 177, 22, '--threshold', 360);
+    drawRace(chart, scenario, frame);
+    context.save();
+    context.translate(67, 190 + height / 2);
+    context.rotate(-Math.PI / 2);
+    context.textAlign = 'center';
+    write(scenario.units, 0, 0, 16, '--muted');
+    context.restore();
     context.drawImage(chart, 64, 190);
   } else if (scenario?.kind === 'research') {
     write(scenario.label, 80, 128, 26, '--muted');
@@ -116,7 +112,7 @@ async function openShare(general) {
   byId('share-title').textContent = general ? 'Share Project' : 'Share the Current Race';
   post.value = general
     ? 'The Crypto Race tracks AI, quantum computing and blockchain security. Explore the evidence and run your own scenario.\n' + url
-    : [title, scenario?.kind === 'quantum' ? scenario.label + (scenario.crossing
+    : [title, scenario?.projection?.length ? scenario.label + (scenario.crossing
       ? ' · The lines meet around ' + calendarYear(scenario.origin, scenario.crossing.year) + ' in this model.'
       : ' · The lines stay apart in this time window.') : scenario?.label ?? 'Explore the latest research.',
       timestamp ? 'Data updated ' + timestamp : '',
@@ -142,7 +138,7 @@ async function openShare(general) {
   if (!blob || !dialog.open || request !== renderNumber) return;
   file = new File([blob], 'the-crypto-race.png', { type: blob.type });
   imageUrl = URL.createObjectURL(file);
-  image.alt = (scenario?.kind === 'quantum' || scenario?.kind === 'classical' ? 'Shareable race chart: ' : 'Shareable race summary: ') +
+  image.alt = (scenario?.kind === 'quantum' || scenario?.kind === 'conventional' || scenario?.kind === 'measured' ? 'Shareable race chart: ' : 'Shareable race summary: ') +
     'AI vs. ' + label + (scenario ? ', ' + scenario.label : '');
   image.src = download.href = imageUrl;
   download.hidden = image.hidden = false;

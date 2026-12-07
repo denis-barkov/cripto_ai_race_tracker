@@ -1,6 +1,6 @@
 import { calendarTicks, calendarYear } from '../config/scenario.mjs';
 
-export function drawRace(canvas, { origin, past = [], projection = [], envelope = [], milestones = [], events = [], selected = null, crossing = null, tooltip = false }, frame) {
+export function drawRace(canvas, { origin, past = [], projection = [], envelope = [], scaleSeries = [], baseline = [], numberLabel, milestones = [], events = [], selected = null, crossing = null, tooltip = false }, frame) {
   const width = frame?.width ?? canvas.clientWidth;
   const height = frame?.height ?? canvas.clientHeight;
   if (canvas.hidden || !width || !height) return null;
@@ -13,14 +13,14 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   ctx.scale(dpr, dpr);
   const css = frame?.palette ?? getComputedStyle(canvas);
   const color = name => css.getPropertyValue(name).trim();
-  const left = frame ? 88 : width < 420 ? 44 : 55;
+  const left = frame ? 88 : width < 420 ? 48 : 58;
   const right = width - (frame ? 38 : 20);
   const top = frame ? 24 : 22;
   const bottom = height - (frame ? 42 : 36);
   const start = points[0].year;
   const end = points.at(-1).year;
   const projected = projection.length > 0;
-  const values = [...points, ...envelope.flat()].flatMap(p => [p.capability, p.threshold]);
+  const values = [...points, ...envelope.flat(), ...scaleSeries.flat()].flatMap(p => [p.capability, p.threshold]);
   const highest = Math.max(...values);
   const step = 10 ** Math.floor(Math.log10(highest / 4));
   const tick = [1, 2, 2.5, 5, 10].map(value => value * step).find(value => value >= highest / 4);
@@ -31,6 +31,7 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   const ticks = projected
     ? Array.from({ length: Math.floor((upper - lower) / stride) + 1 }, (_, index) => 10 ** (lower + index * stride))
     : Array.from({ length: Math.round(ceiling / tick) + 1 }, (_, index) => index * tick);
+  if (projected && Math.log10(ticks.at(-1)) < upper) ticks.push(10 ** upper);
   const x = year => left + (year - start) / (end - start || 1) * (right - left);
   const y = value => bottom - (projected ? (Math.log10(value) - lower) / (upper - lower) : value / ceiling) * (bottom - top);
 
@@ -39,13 +40,14 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   ctx.strokeStyle = color('--line');
   ctx.lineWidth = frame ? 1.5 : 1;
   const number = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+  const format = numberLabel ?? (value => number.format(value));
   for (const value of ticks) {
     const row = y(value);
     ctx.beginPath();
     ctx.moveTo(left, row);
     ctx.lineTo(right, row);
     ctx.stroke();
-    ctx.fillText(number.format(value), frame ? 15 : 7, row + (frame ? 7 : 4));
+    ctx.fillText(format(value), frame ? 15 : 7, row + (frame ? 7 : 4));
   }
   ctx.textAlign = 'center';
   const labelCount = frame ? 6 : width >= 620 ? 8 : width >= 380 ? 5 : 4;
@@ -108,6 +110,7 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
   }
   line(past, 'threshold', '--threshold', [], isFuture ? .28 : 1);
   line(past, 'capability', '--capability', [], isFuture ? .28 : 1);
+  line(baseline, 'threshold', '--muted', [3, 6], .7);
   line(projection, 'threshold', '--threshold', frame ? [9, 10] : [3, 5]);
   line(projection, 'capability', '--capability', frame ? [] : [8, 5]);
 
@@ -193,7 +196,7 @@ export function drawRace(canvas, { origin, past = [], projection = [], envelope 
     dot(selected, 'capability', '--capability');
     dot(selected, 'threshold', '--threshold', true);
     if (tooltip) {
-      const label = number.format(selected.capability) + '  /  ' + number.format(selected.threshold);
+      const label = format(selected.capability) + '  /  ' + format(selected.threshold);
       const boxWidth = ctx.measureText(label).width + 18;
       const boxX = Math.max(left, Math.min(right - boxWidth, x(selected.year) + 9));
       const boxY = Math.max(top - 10, Math.min(bottom - 23, y(Math.max(selected.capability, selected.threshold)) - 30));
@@ -247,51 +250,4 @@ export function drawAdoption(canvas, { scenario, origin, selected, adoption, fin
   ctx.fillText(String(calendarYear(origin, 0)), x(0), height - 2);
   ctx.textAlign = 'right';
   ctx.fillText(String(calendarYear(origin, scenario.horizon)), x(scenario.horizon), height - 2);
-}
-
-export function drawClassical(canvas, model, frame) {
-  const width = frame?.width ?? canvas.clientWidth;
-  const height = frame?.height ?? canvas.clientHeight;
-  if (canvas.hidden || !width || !height || !model) return;
-  const scale = frame ? 1 : window.devicePixelRatio || 1;
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
-  const ctx = canvas.getContext('2d');
-  ctx.scale(scale, scale);
-  const palette = frame?.palette ?? getComputedStyle(canvas);
-  const color = token => palette.getPropertyValue(token).trim();
-  const left = frame ? 127 : 70, right = width - (frame ? 50 : 23);
-  const top = frame ? 33 : 23, bottom = height - (frame ? 63 : 43);
-  const x = exponent => left + exponent / 12 * (right - left);
-  const y = exponent => top + exponent / 12 * (bottom - top);
-  const start = model.years * model.speedup;
-  ctx.font = (frame ? '22' : '11') + 'px Inter Variable, system-ui';
-  ctx.fillStyle = color('--muted');
-  ctx.strokeStyle = color('--line');
-  const speeds = ['1×', '1,000×', '1 million×', '1 billion×', '1 trillion×'];
-  for (const [index, speed] of speeds.entries()) {
-    if (!frame && width < 380 && index % 2) continue;
-    const position = index * 3;
-    const row = y(position);
-    ctx.beginPath();
-    ctx.moveTo(left, row);
-    ctx.lineTo(right, row);
-    ctx.stroke();
-    ctx.textAlign = 'left';
-    ctx.fillText((start / 10 ** position).toExponential(0) + ' yr', 8, row + 4);
-    ctx.textAlign = index === 0 ? 'left' : index === speeds.length - 1 ? 'right' : 'center';
-    ctx.fillText(speed, x(position), bottom + (frame ? 32 : 21));
-  }
-  const accent = color('--quantum');
-  ctx.beginPath();
-  ctx.moveTo(x(0), y(0));
-  ctx.lineTo(x(12), y(12));
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = frame ? 5 : 3;
-  ctx.stroke();
-  const mark = Math.log10(model.speedup);
-  ctx.beginPath();
-  ctx.arc(x(mark), y(mark), frame ? 10 : 6, 0, Math.PI * 2);
-  ctx.fillStyle = color('--brand');
-  ctx.fill();
 }
